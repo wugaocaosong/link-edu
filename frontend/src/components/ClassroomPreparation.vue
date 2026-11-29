@@ -32,7 +32,7 @@ const llm = computed(() => props.capabilities?.services?.dialogue?.provider === 
         <label v-if="!concealCamera"><input type="checkbox" v-model="cameraConsent" :disabled="active || busy" />同意摄像头开启</label>
         <p v-if="concealCamera">本场不显示摄像头画面，反馈报告也不使用画面。授课录像仍会保存在这台电脑，课后可以导出给研究人员。</p>
         <p v-else-if="study">本场录制师生音画，保存在当前浏览器，课后可导出。</p>
-        <label v-if="!study"><input type="checkbox" v-model="recordEnabled" :disabled="!!room || busy" />本机录像<span>课后选择保存或放弃</span></label>
+        <label v-if="!study"><input type="checkbox" v-model="recordEnabled" :disabled="!!room || busy" />录制课堂视频<span>课后自动保存到服务器，可回看和下载</span></label>
         <button v-if="!concealCamera" class="class-btn secondary" :disabled="!cameraConsent || busy || active" @click="$emit('preview')">{{ cameraEnabled ? '查看授课画面' : '开启摄像头预览' }}</button>
       </section>
       <details class="disclosure privacy-details"><summary>隐私与录像说明</summary>

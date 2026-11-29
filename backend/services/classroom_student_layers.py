@@ -36,21 +36,6 @@ VARIANTS = {
     'live': {'material': '分数的初步认识', 'conclusion': 'lin', 'reason': 'yu', 'verifier': 'ming', 'opener': 'lin'},
 }
 
-CANON = {
-    ('lin', 'conclusion'): '我觉得这一份是一半。',
-    ('lin', 'basis'): '我是数出来的，有两份。',
-    ('lin', 'shallow'): '哦。',
-    ('lin', 'confusion'): '可我刚才就是这么想的。',
-    ('yu', 'challenge'): '这两份不一样大，不也是一半吗？',
-    ('yu', 'reason'): '我数了两份，所以我觉得这一块就是一半。',
-    ('yu', 'confusion'): '那不一样大的时候，还能叫一半吗？',
-    ('yu', 'shallow'): '哦，那我再看看。',
-    ('ming', 'stable'): '要两份一样大，这一份才是一半。',
-    ('ming', 'shallow'): '我先听听。',
-    ('ming', 'connect'): '先说一半，和数了两份，是一回事吗？',
-}
-
-
 def classify_move(text):
     """Tell a casual question apart from a move that earns more of the hidden idea."""
     value = str(text or '')
@@ -136,17 +121,20 @@ def choose_cue(stage, sid, teacher_text, heard, prior_moves=()):
 def _instruction(sid, step, material):
     style = ROLES[sid]['style']
     hidden = ROLES[sid]['hidden']
-    if step in ('reason', 'basis', 'revise'):
-        return f'{style}。这一步只说出隐藏依据的一句：{hidden}不补充正确讲法，不一次说完。'
-    if step == 'transfer':
-        return f'{style}。老师已经引导比较。用{material}之外的材料问一句是否同样要看两份一样大，不替别人回答。'
-    if step == 'connect':
-        return f'{style}。把另外两人已经说过的结论和理由连成一个问题，不给出标准答案。'
-    if step == 'challenge':
-        return f'{style}。只提出不等分是不是也算一半，不说数了两份，不说平均分。'
-    if step == 'conclusion':
-        return f'{style}。只说其中一份是一半，不解释。'
-    return f'{style}。停在短反应或新的困惑，不展开隐藏依据：{hidden}'
+    cues = {
+        'reason': f'可以按老师当前的问题说明理由；你目前倾向于“{hidden}”',
+        'basis': f'结合老师当前的问题解释判断；你的初始想法是“{hidden}”',
+        'revise': '结合老师刚才的解释，说说你是否改变想法以及原因',
+        'transfer': f'结合已讲内容，想想换成{material}以外的材料时是否也适用',
+        'connect': '联系同学们已经说过的内容，说明它们的联系或疑问',
+        'challenge': '可以提出真实困惑或不同看法，并回应老师当前的问题',
+        'conclusion': '先说你的判断；老师问原因时可以继续解释',
+        'confusion': '说清你仍不明白的地方，尽量对应老师刚才的说明',
+        'shallow': '根据老师当前的追问真实回应；不理解时可以明确说出来',
+        'stable': f'结合自己的理解回答老师的问题；你目前的理解是“{hidden}”',
+    }.get(step, '结合老师当前的问题和已讲内容自然回应')
+    return (f'{style}。{cues}。不要照搬固定句式；必须回应老师最新的具体问题，'
+            '可以用自己的话解释、举例、追问或修正，不超出已讲内容，也不预知后续教学。')
 
 
 def _leaks(text):
@@ -154,28 +142,8 @@ def _leaks(text):
 
 
 def constrain_disclosure(sid, step, text, stage='live'):
-    """Replace an over-explanation with the line this step is allowed to say."""
-    from services.fraction_study import constrain_line
-    value = str(text or '').strip()
-    if step in ('conclusion', 'reason', 'basis'):
-        return constrain_line(step, value)
-    if step == 'revise':
-        return value
-    if step == 'transfer':
-        if re.search(r'[?？]', value) and re.search(r'一样', value) and not re.search(r'数了|平均分就是', value):
-            return value
-        return _transfer_line(stage)
-    allowed = {
-        'challenge': lambda item: '一半' in item and not _leaks(item),
-        'confusion': lambda item: re.search(r'[?？]|吗', item) and not re.search(r'数了|平均|对折', item),
-        'shallow': lambda item: len(item) <= 16 and not _leaks(item),
-        'stable': lambda item: re.search(r'一样|同样|相等', item) and not re.search(r'数了|对折', item),
-        'connect': lambda item: re.search(r'[?？]', item) and len(item) <= 40 and not re.search(r'平均分就是', item),
-    }
-    rule = allowed.get(step)
-    if rule and rule(value):
-        return value
-    return CANON.get((sid, step), value)
+    """Use the stage cue as context; never substitute a fixed line for model output."""
+    return str(text or '').strip()[:100]
 
 
 def preferred_raiser(teacher_text, prior_moves=()):

@@ -1,0 +1,80 @@
+{
+  "classroom": {
+    "kind": "synthetic_browser_ten_minute_acceptance",
+    "domain": "https://link.mengqingao.cn",
+    "events": {
+      "connected": 1,
+      "budget": 60,
+      "ready": 1,
+      "event": 177,
+      "cancel": 38,
+      "speech_started": 37,
+      "partial": 1458,
+      "speech_stopped": 37,
+      "generation_started": 28,
+      "generation_student": 18,
+      "reply_delta": 368,
+      "generation_completed": 18,
+      "reply": 18,
+      "audio": 340,
+      "audio_end": 18,
+      "listening": 12,
+      "student_interaction": 9,
+      "generation_cancelled": 10,
+      "ended": 1
+    },
+    "errors": [],
+    "invited": [
+      "灏忔槑",
+      "灏忛洦",
+      "灏忔灄"
+    ],
+    "session_id": 2,
+    "final_state": "ended",
+    "report_state": "completed",
+    "report_mode": "AI",
+    "recording_bytes": 42539322,
+    "duration_ms": 599591.2999999989,
+    "range_status": 206,
+    "student_ids": [
+      "ming",
+      "yu",
+      "lin"
+    ],
+    "transcripts": 37,
+    "passed": true
+  },
+  "after_restart": {
+    "kind": "independent_client_after_restart",
+    "synthetic": true,
+    "session_id": 2,
+    "state": "ended",
+    "report_state": "completed",
+    "recording_bytes": 42539322,
+    "duration_ms": 599591.2999999989,
+    "range_status": 206,
+    "content_range": "bytes 0-1023/42539322",
+    "range_bytes": 1024,
+    "pdf_pages": 10,
+    "pdf_page_text_chars": [
+      624,
+      414,
+      763,
+      873,
+      803,
+      594,
+      625,
+      662,
+      980,
+      751
+    ],
+    "teacher_transcripts": 37,
+    "student_ids": [
+      "lin",
+      "ming",
+      "yu"
+    ],
+    "playback_completed": 12,
+    "passed": true
+  }
+}

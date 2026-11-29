@@ -5,6 +5,7 @@ import math
 import subprocess
 import threading
 import uuid
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -14,6 +15,10 @@ from classroom_models import ClassroomEvent
 LABELS = {'Normal', 'Writing', 'Pointing'}
 _running = set()
 _lock = threading.Lock()
+
+
+def available():
+    return os.name == 'nt' and (Path(__file__).resolve().parents[2] / 'scripts' / 'Run-MM-TBAChunkedAnalysis.ps1').is_file()
 
 
 def _event(sid, kind, at_ms, payload):

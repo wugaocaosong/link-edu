@@ -285,7 +285,7 @@ onBeforeRouteLeave(()=>{
     <ClassroomDialog v-model="recordPreview" title="课后录像预览">
       <video v-if="recordUrl" ref="previewVideo" :src="recordUrl" controls playsinline style="width:100%;max-height:45vh" aria-label="课堂录像预览" />
       <p>仅保存在当前浏览器 · {{ ((recordResult?.blob.size||0)/1024/1024).toFixed(1) }} MiB</p>
-      <div class="class-controls"><button class="class-btn" :disabled="recordSaving || recordSaved" @click="recording.save">{{recordSaved?'已保存到本机':'保存到本机'}}</button><button class="class-btn secondary" @click="recording.download">下载视频</button><button class="text-action" @click="recording.discard">{{recordSaved?'关闭预览':'放弃'}}</button></div>
+      <div class="class-controls"><button class="class-btn" :disabled="recordSaving || recordSaved" @click="recording.save">{{recordSaving?'正在保存…':recordSaved?(studyId?'已保存到本机':'已保存到服务器'):'重试保存'}}</button><button class="class-btn secondary" @click="recording.download">下载视频</button><button class="text-action" @click="recording.discard">{{recordSaved?'关闭预览':'放弃'}}</button></div>
       <p v-if="recordError" role="alert">{{ recordError }}</p>
     </ClassroomDialog>
     <div class="classroom-services" aria-label="课堂连接状态">

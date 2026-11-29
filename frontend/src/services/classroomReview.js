@@ -12,6 +12,13 @@ export const CLASS_COACH_DOMAINS = [
   ['classroom_organization','课堂组织'],
   ['instructional_support','教学支持'],
 ];
+export const LINK_RUBRIC_DOMAINS = [
+  ['goals_content','目标与学科内容'],
+  ['implementation_practice','教学实施与学科实践'],
+  ['interaction_feedback','互动与形成性反馈'],
+  ['technology_evidence','技术融合与学习证据'],
+];
+export const rubricStatusLabel=status=>({scored:'已评分',not_observed:'未观察到机会',insufficient:'证据不足',not_applicable:'不适用'}[status]||'待核验');
 const list=value=>Array.isArray(value)?value:[];
 export const parseKbSourceId=id=>typeof id==='string' && id.startsWith('kb:') ? Number(id.slice(3)) : null;
 export function enrichSource(source){
@@ -59,6 +66,19 @@ export function buildReview(room={}) {
   });
   const coachingGroups=CLASS_COACH_DOMAINS.map(([key,label])=>({key,label,
     focuses:coachingFocuses.filter(item=>item.domain===key)})).filter(group=>group.focuses.length);
+  const rubricRaw=report?.rubric||{};
+  const rubricItems=list(report?.rubric_results).length?list(report.rubric_results):list(rubricRaw.items);
+  const rubric=report && (rubricItems.length || rubricRaw.version) ? {
+    ...rubricRaw,
+    items:rubricItems.map(item=>{
+      const ids=[...new Set(list(item.evidence_ids))];
+      return {...item, evidence:ids.filter(id=>byId.has(id)).map(id=>byId.get(id)).sort(byTime),
+        unresolved:ids.filter(id=>!byId.has(id)).length,
+        sources:[...new Set(list(item.source_ids))].filter(id=>sourceMap.has(id)).map(id=>sourceMap.get(id))};
+    }),
+    domains:list(rubricRaw.domains).map(domain=>({...domain,
+      label:domain.label||LINK_RUBRIC_DOMAINS.find(([key])=>key===domain.key)?.[1]||domain.key})),
+  } : null;
   const legacyNotes=report && !Array.isArray(report.coaching_focuses)
     ? dimensions.filter(item=>list(report?.dimensions).some(old=>old.key===item.key)).map(item=>({...item,
       evidenceStatus:item.evidence.length?'partial':'insufficient'})) : [];
@@ -76,7 +96,7 @@ export function buildReview(room={}) {
     .map(([key,label,items])=>({key,label,count:items.length,allEvents:items,events:items.filter(timed).map(e=>({...e,position:e.at_ms/span*100}))}));
   const reflections=coachingFocuses.filter(item=>item.evidence.length && item.recommendation)
     .slice(0,3).map(item=>({key:item.key,label:item.label,reflection:item.recommendation,evidence:item.evidence}));
-  return {hasReport:Boolean(report),overall:validScore(report?.overall_score),dimensions,scored:dimensions.filter(d=>d.score!==null).length,
+  return {hasReport:Boolean(report),overall:validScore(report?.overall_score),dimensions,scored:dimensions.filter(d=>d.score!==null).length,rubric,
     coachingFocuses,coachingGroups,hasCoaching:Array.isArray(report?.coaching_focuses),legacyNotes,
     events,lanes,duration,span,untimed:events.filter(e=>!timed(e)).length,
     metrics:{transcripts:transcript.length,replies:replies.length,completed:completed.length,visual:visual.length},

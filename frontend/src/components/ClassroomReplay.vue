@@ -2,6 +2,7 @@
 import {ref,watch,onBeforeUnmount,nextTick,computed} from 'vue';
 import {useAuthStore} from '../stores/auth';
 import {getClassroomRecording,listClassroomRecordings,deleteClassroomRecording,recordingTime} from '../services/classroomRecordingStore.js';
+import {fetchClassroomRecording} from '../services/classroomRecordingApi.js';
 const PROJECT_VIDEO_DURATION_MS=599008;
 const props=defineProps({room:Object,event:Object,recordingSrc:String,recordingTitle:String});
 const auth=useAuthStore(),video=ref(null),url=ref(''),record=ref(null),error=ref(''),notice=ref(''),loading=ref(false),items=ref([]),videoDuration=ref(0);
@@ -45,9 +46,13 @@ async function load(){
   }
   loading.value=true;
   try {
-    const [row,list]=await Promise.all([getClassroomRecording(location.origin,auth.user.id,props.room.session_id),listClassroomRecordings(location.origin,auth.user.id)]);
+    const [remote,local,list]=await Promise.allSettled([fetchClassroomRecording(props.room.session_id),getClassroomRecording(location.origin,auth.user.id,props.room.session_id),listClassroomRecordings(location.origin,auth.user.id)]);
     if(id!==revision)return;
-    record.value=row;items.value=list;if(row)url.value=URL.createObjectURL(row.blob);
+    const cloud=remote.status==='fulfilled'?remote.value:null;
+    const row=cloud?{...cloud,cloud:true}:local.status==='fulfilled'?local.value:null;
+    if(remote.status==='rejected')notice.value='服务器录像暂时无法读取，可重试。';
+    record.value=row;items.value=list.status==='fulfilled'?list.value:[];
+    if(row)url.value=cloud?cloud.streamUrl:URL.createObjectURL(row.blob);
     await nextTick();seek();
   } catch {if(id===revision)error.value='本机录像读取失败，可重试；报告仍可查看。';}
   finally{if(id===revision)loading.value=false;}
@@ -124,7 +129,7 @@ async function remove(item){
   try{await deleteClassroomRecording(location.origin,auth.user.id,item.sessionId);await load();}
   catch{error.value='删除失败，请重试。';}
 }
-function download(){if(!record.value)return;const a=document.createElement('a');a.href=url.value;a.download=record.value.filename;a.click();}
+function download(){if(!record.value)return;const a=document.createElement('a');a.href=record.value.cloud?url.value+'&download=1':url.value;a.download=record.value.filename;a.click();}
 watch(()=>[props.room?.session_id,auth.user?.id,props.recordingSrc],load,{immediate:true});
 watch(()=>props.event,seek);
 onBeforeUnmount(()=>{revision++;release();});
@@ -160,7 +165,9 @@ onBeforeUnmount(()=>{revision++;release();});
         </div>
       </div>
     </div>
-    <p v-else-if="!loading&&!url">当前浏览器没有本节录像。换设备或清理浏览器数据后，录像不会自动恢复。</p>
+    <p v-else-if="!loading&&!url">本节暂无可用录像。请在录课结束后确认视频已保存到服务器。</p>
+    <p v-if="record?.cloud">录像已保存到服务器，可在登录后跨设备回看和下载。</p>
+    <button v-if="!loading && !record?.demo && !record?.static" type="button" @click="load">重新读取录像</button>
     <p v-if="notice" role="status">{{notice}}</p><p v-if="error" role="alert">{{error}} <button @click="load">重试</button></p>
     <button v-if="record && !record.demo" @click="download">{{record.static?'下载项目录像':'下载本节录像'}} · {{(record.byteLength/1024/1024).toFixed(1)}} MiB</button>
     <details v-if="!record?.demo&&!record?.static"><summary>管理本机录像（{{items.length}}）</summary><p>仅当前站点、当前账户可见。删除仅影响浏览器内副本，不删除已下载文件。</p>

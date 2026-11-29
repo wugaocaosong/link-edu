@@ -26,9 +26,11 @@ from services.classroom_readiness import MIN_CLASS_SECONDS, report_readiness
 from services.classroom_behaviors import analyze_behaviors
 from services.classroom_scenarios import scenario_brief
 from services.classroom_practice import ensure_plans
-from services.classroom_mm_tba import start_mm_tba, validate_segments
+from services.classroom_mm_tba import start_mm_tba, validate_segments, available as mm_tba_available
 from services.classroom_providers import chat as classroom_chat, ProviderError
 from services.assistant_quota import QuotaExceeded
+from services import classroom_recordings
+from itsdangerous import URLSafeTimedSerializer, BadSignature
 from services.classroom_clock import timing, transition, clock_lock
 
 bp = Blueprint('classroom', __name__, url_prefix='/api/classroom')
@@ -41,7 +43,7 @@ probe_times = {}
 @bp.before_request
 def validate_body():
     if request.method == 'POST':
-        if request.endpoint != 'classroom.run_mm_tba' and request.content_length and request.content_length > 8192:
+        if request.endpoint not in ('classroom.run_mm_tba', 'classroom.upload_recording') and request.content_length and request.content_length > 8192:
             return jsonify(message='请求内容过大'), 413
         data = request.get_json(silent=True)
         if data is not None and not isinstance(data, dict):
@@ -65,6 +67,68 @@ def owned(sid):
         from study_routes import owned_attempt
         owned_attempt(attempt.id)
     return row
+
+
+def recording_serializer():
+    return URLSafeTimedSerializer(current_app.config['JWT_SECRET_KEY'], salt='private-classroom-recording-v1')
+
+
+def recording_response(room, metadata):
+    public = {key:value for key,value in metadata.items() if key != 'storedName'}
+    token = recording_serializer().dumps({'sid':room.session_id,'uid':room.user_id,'tenant':room.tenant_id})
+    public['streamUrl'] = f'/api/classroom/sessions/{room.session_id}/recording/media?ticket={token}'
+    public['expiresIn'] = 3600
+    return public
+
+
+@bp.post('/sessions/<int:sid>/recording')
+@jwt_required()
+def upload_recording(sid):
+    room = owned(sid)
+    if study_session(sid):
+        return jsonify(message='实验录像请保存在获准的研究存储中'), 409
+    request.max_content_length = classroom_recordings.MAX_BYTES + 1024 * 1024
+    upload = request.files.get('file')
+    if not upload:
+        return jsonify(message='请选择课堂录像'), 400
+    try:
+        import json
+        raw = request.form.get('metadata','')
+        if len(raw) > 50000:
+            raise ValueError('录像元数据过大')
+        metadata = json.loads(raw)
+        if not isinstance(metadata,dict):
+            raise ValueError('录像元数据无效')
+        result = classroom_recordings.save(sid, upload, metadata)
+    except (ValueError, TypeError):
+        return jsonify(message='录像或时间映射无效，请重新保存；已有录像保持不变'), 400
+    return jsonify(recording_response(room,result)), 201
+
+
+@bp.get('/sessions/<int:sid>/recording')
+@jwt_required()
+def get_recording(sid):
+    room = owned(sid)
+    metadata = classroom_recordings.read(sid)
+    if not metadata:
+        abort(404)
+    return jsonify(recording_response(room,metadata))
+
+
+@bp.get('/sessions/<int:sid>/recording/media')
+def recording_media(sid):
+    try:
+        claims = recording_serializer().loads(request.args.get('ticket',''),max_age=3600)
+        room = db.session.get(Classroom,sid)
+        if not isinstance(claims,dict) or not room or claims != {'sid':sid,'uid':room.user_id,'tenant':room.tenant_id}:
+            abort(404)
+    except BadSignature:
+        abort(403)
+    metadata = classroom_recordings.read(sid)
+    if not metadata:
+        abort(404)
+    return send_file(classroom_recordings.folder(sid)/metadata['storedName'],mimetype=metadata['mimeType'],
+                     download_name=metadata['filename'],as_attachment=request.args.get('download')=='1',conditional=True,max_age=0)
 
 
 def serialize(room, include_events=False):
@@ -110,7 +174,7 @@ def capabilities():
         services[service] = {**info,
             'status': probe_results.get(service, {}).get('status', 'unverified') if info['configured'] else 'unconfigured',
             'message': info.get('message') or probe_results.get(service, {}).get('message', '')}
-    return jsonify(services=services, budget=public_budget(budget.status()), scenario=scenario_brief(),
+    return jsonify(services=services, budget=public_budget(budget.status()), scenario=scenario_brief(), mm_tba_available=mm_tba_available(),
         capacity=capacity(), can_probe=not public_mode(),
         motion_assets={name: (Path(current_app.root_path).parent / 'frontend/public/models' / filename).exists()
                        for name, filename in {'body': 'pose_landmarker_lite.task', 'hands': 'gesture_recognizer.task', 'face': 'face_landmarker.task'}.items()},
@@ -261,6 +325,8 @@ def history():
 @jwt_required()
 def run_mm_tba(sid):
     room = owned(sid)
+    if not mm_tba_available():
+        return jsonify(message='当前服务器使用课堂转写与互动记录生成报告，无需运行 MM-TBA。'), 503
     if study_session(sid):
         return jsonify(message='实验课堂使用封存的评课输入'), 409
     if room.state != 'ended':
@@ -518,7 +584,7 @@ def register_classroom(app):
                     ws.close(reason='classroom already connected')
                     return
                 if capacity()['available'] == 0:
-                    ws.send(json.dumps({'type': 'error', 'message': '当前5个课堂名额已满，请稍后重试', 'code': 'classroom_capacity'}))
+                    ws.send(json.dumps({'type': 'error', 'message': '当前课堂名额已满，请稍后重试', 'code': 'classroom_capacity'}))
                     ws.close(reason='classroom capacity reached')
                     return
                 runtime = LiveClassroom(app, ws, room)
@@ -530,4 +596,5 @@ def register_classroom(app):
                     if ACTIVE.get(room.session_id) is runtime:
                         ACTIVE.pop(room.session_id, None)
         except Exception:
+            app.logger.exception('Classroom websocket disconnected')
             ws.close()

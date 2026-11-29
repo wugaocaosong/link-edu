@@ -2,9 +2,10 @@ import { ref, watch, onBeforeUnmount } from 'vue';
 import { ClassroomRecorder } from './classroomRecorder.js';
 import { createClassroomPainter } from './classroomCompositor.js';
 import { saveClassroomRecording } from './classroomRecordingStore.js';
+import { uploadClassroomRecording } from './classroomRecordingApi.js';
 
 export function useClassroomRecording({state, room, getUserId, snapshot, wallMs, audioStream}) {
-  const enabled=ref(false), phase=ref('idle'), result=ref(null), previewOpen=ref(false),
+  const enabled=ref(true), phase=ref('idle'), result=ref(null), previewOpen=ref(false),
     error=ref(''), saved=ref(false), saving=ref(false), url=ref('');
   let recorder, starting=false, owner, disposed=false;
   function releaseUrl(){if(url.value)URL.revokeObjectURL(url.value);url.value='';}
@@ -20,7 +21,7 @@ export function useClassroomRecording({state, room, getUserId, snapshot, wallMs,
       return;
     }
     starting=true; error.value=''; saved.value=false;
-    owner={origin:location.origin,userId:getUserId(),sessionId:room.value.session_id};
+    owner={origin:location.origin,userId:getUserId(),sessionId:room.value.session_id,study:Boolean(room.value.study_attempt)};
     const studyOwner = room.value.study_attempt ? {...owner,partId:crypto.randomUUID()} : null;
     const current=recorder=new ClassroomRecorder({paint:createClassroomPainter(snapshot),getWallMs:wallMs,
       getAudioStream:audioStream,onState:value=>{phase.value=value;},onError:value=>{error.value=value;},
@@ -33,7 +34,7 @@ export function useClassroomRecording({state, room, getUserId, snapshot, wallMs,
         }
         if(disposed)return;
         result.value=value;releaseUrl();url.value=URL.createObjectURL(value.blob);
-        if(!studyOwner) previewOpen.value=true;
+        if(!studyOwner) {previewOpen.value=true;void save();}
       }});
     try {
       await current.start();
@@ -50,9 +51,13 @@ export function useClassroomRecording({state, room, getUserId, snapshot, wallMs,
     saving.value=true;error.value='';
     try {
       const {blob,...meta}=result.value;
-      await saveClassroomRecording(owner.origin,owner.userId,owner.sessionId,blob,meta);
+      let localError;
+      try {await saveClassroomRecording(owner.origin,owner.userId,owner.sessionId,blob,meta);}
+      catch(e){localError=e;}
+      if(owner.study){if(localError)throw localError;}
+      else await uploadClassroomRecording(owner.sessionId,blob,meta);
       saved.value=true;
-    } catch(e){error.value=e.name==='QuotaExceededError'?'浏览器存储空间不足，请下载视频或清理旧录像。':e.message;}
+    } catch(e){error.value=e.response?.data?.message || (owner.study?e.message:'服务器保存失败，可重试保存或先下载视频；本次报告仍可查看。');}
     finally {saving.value=false;}
   }
   function download() {

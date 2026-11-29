@@ -61,7 +61,8 @@ def test_empty_classroom_still_generates_report_with_text_only_gaps(app,monkeypa
     app.test_client().post(f'/api/classroom/sessions/{obj.sid}/finish',headers=headers(1))
     room=wait_for_report(obj.sid)
     assert room.report_state=='completed' and room.report is not None and room.report_version==1
-    assert room.report['coaching_focuses']==[]
+    assert room.report['generation_mode']=='basic-records'
+    assert room.report['overall_score'] is None
     assert room.report['data_readiness']['reasons']
 
 
@@ -77,9 +78,11 @@ def test_failed_report_needs_explicit_retry_not_repeated_finish(app, monkeypatch
     client = app.test_client()
     url = f'/api/classroom/sessions/{obj.sid}'
     client.post(url + '/finish', headers=headers(1))
-    assert wait_for_report(obj.sid).report_state == 'failed'
+    completed = wait_for_report(obj.sid)
+    assert completed.report_state == 'completed'
+    assert completed.report['generation_mode'] == 'basic-records'
     stages = [e.payload['stage'] for e in ClassroomEvent.query.filter_by(session_id=obj.sid, kind='report_stage').order_by(ClassroomEvent.id).all()]
-    assert stages == ['checking', 'preparing', 'judging', 'failed']
+    assert stages == ['checking', 'preparing', 'judging', 'completed']
     client.post(url + '/finish', headers=headers(1))
     wait_for_report(obj.sid)
     assert len(calls) == 1

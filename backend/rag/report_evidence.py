@@ -22,6 +22,15 @@ def _coaching_domain_indicators():
     ]
 
 
+def _rubric_indicators():
+    from services.classroom_rubric import RUBRIC_ITEMS
+    return [
+        {'key': item['key'], 'label': item['label'],
+         'description': ' '.join([item['anchors'][1], item['anchors'][3], item['anchors'][5]])}
+        for item in RUBRIC_ITEMS
+    ]
+
+
 def hit_to_report_source(hit):
     document = hit['document']
     return {
@@ -42,7 +51,7 @@ def gather_classroom_theory_evidence(*, scene=None, top_k=3, legacy_query=RAG_RE
     """Legacy BM25 cards + per-dimension RAG pool. Returns (sources, theory_by_dimension)."""
     sources = list(search(legacy_query))
     seen = {item['id'] for item in sources}
-    indicators = _dimension_indicators() + _coaching_domain_indicators()
+    indicators = _dimension_indicators() + _coaching_domain_indicators() + _rubric_indicators()
     theory_by_dimension = {item['key']: [] for item in indicators}
     try:
         from rag.service import get_kb

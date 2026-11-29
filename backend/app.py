@@ -1,5 +1,6 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
+import os
 
 from config import Config
 from extensions import db, jwt
@@ -42,7 +43,7 @@ def create_app(config_class=Config):
 
     @app.get('/api/health')
     def health():
-        return jsonify(status='ok', version='competition-20260914')
+        return jsonify(status='ok', version=os.getenv('LINK_RELEASE_VERSION','competition-20260914'))
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
