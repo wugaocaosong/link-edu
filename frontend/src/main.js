@@ -11,6 +11,7 @@ const ClassroomView = () => import('./views/ClassroomView.vue')
 const AiReviewView = () => import('./views/AiReviewHub.vue')
 const ResourcesView = () => import('./views/ResourcesView.vue')
 const ProfileView = () => import('./views/ProfileView.vue')
+const BadgeWallView = () => import('./views/BadgeWallView.vue')
 const MembershipView = () => import('./views/MembershipView.vue')
 const RagKnowledgeView = () => import('./views/RagKnowledgeView.vue')
 import { useAuthStore } from './stores/auth'
@@ -53,6 +54,7 @@ const router = createRouter({
         { path: 'knowledge', component: RagKnowledgeView, meta: { crumb: '知识库  /  检索与语料' } },
         { path: 'profile', component: ProfileView, meta: { crumb: '个人中心' } },
         { path: 'membership', component: MembershipView, meta: { crumb: '会员中心' } },
+        { path: 'profile/badges', component: BadgeWallView, meta: { crumb: '个人中心  /  徽章墙' } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

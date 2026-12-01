@@ -131,6 +131,43 @@ html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui:not(.protected-
     & .topbar {left:8px;right:8px;max-width:none;}
   }
 }
+/* 成绩单：目标图整图铺满，控件按百分比落在原图框位 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui:not(.protected-shell) .workspace:has(.profile-page) {
+  & .profile-page--center:has(.scorecard) {
+    padding:0!important;
+    background-image:url('/assets/desk/report/scorecard-bg-clean.jpg')!important;
+    background-size:100% 100%!important;
+    background-position:center center!important;
+    background-repeat:no-repeat!important;
+  }
+  & .profile-page--center:has(.scorecard) > .page-scroll {padding:0!important;overflow:hidden;}
+  /* 覆盖全局深色控件样式，让输入控件透明落在羊皮纸框位上 */
+  & .scorecard__stage {
+    /* 底图铺满容器，stage 也必须铺满，否则宽屏下 max-width 会让两层错位 */
+    max-width:none!important;width:100%!important;height:100%!important;
+    & :is(input,select,textarea,.sc-field) {
+      border:0!important;outline:0;background:transparent!important;
+      color:#3d2c22!important;box-shadow:none!important;font-family:"Songti SC",SimSun,serif;
+      appearance:none;-webkit-appearance:none;border-radius:0;
+    }
+    /* 全部文字统一字体/色系，避免全局样式偷偷覆盖 */
+    & .scorecard__stage :is(.sc-title,.sc-subtitle em,.sc-section,.sc-label,.sc-field,.sc-lv,.sc-hint,.sc-xp,.sc-badge-copy,.sc-chevron) {
+      font-family:"Songti SC",SimSun,"Noto Serif CJK SC",serif!important;
+    }
+    & .scorecard__stage :is(.sc-section) {color:#3b2b20!important;}
+    & .scorecard__stage :is(.sc-field) {font-family:"Songti SC",SimSun,"Noto Serif CJK SC",serif!important;color:#3b2b20!important;}
+    & .sc-name,& .sc-school,& .sc-grade {width:13.31%!important;}
+    & .sc-role,& .sc-major {width:11.57%!important;}
+    & .sc-bio {width:27.25%!important;}
+    & .sc-name,& .sc-role,& .sc-school,& .sc-major {height:3.70%!important;}
+    & .sc-grade {height:3.80%!important;}
+    & .sc-bio {height:9.02%!important;}
+    & .sc-field:focus {background:rgba(255,248,232,.34)!important;border-radius:4px;}
+    & .sc-field::placeholder {color:#9b8671;}
+    & :is(button,.sc-card) {border:0!important;background:transparent!important;box-shadow:none!important;padding:0;color:inherit;}
+    & .sc-card:hover,& .sc-card:focus-visible {background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 12px 16px rgba(80,48,21,.26))!important;}
+  }
+}
 html[data-ui-theme] .app-shell:not(.protected-shell) .workspace:has(.resource-page) {
   position:relative; height:100dvh; padding:0!important; overflow:hidden;
   & .topbar {position:absolute;inset:6px 12px auto auto;z-index:8;width:auto;max-width:calc(100% - 24px);min-height:0;margin:0;padding:0;background:transparent;border:0;}

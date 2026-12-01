@@ -31,10 +31,10 @@ const POS = {
 // 输入框精确落在原图「记下一个想法…」提示字位置（相对便签外接框百分比）。
 // 逐张测量自原图：标题在 12%–24%，提示字在 37%–52%，分开放置绝不叠字。
 const MEMO_POS = {
-  memoRight:  { left:'9%',   top:'51%'   },
-  memoTop:    { left:'10.4%',top:'42.5%' },
-  memoCat:    { left:'7.6%', top:'36.5%' },
-  memoBottom: { left:'12.5%',top:'45%'   },
+  memoRight:  { left:'9%',   top:'51.9%' },
+  memoTop:    { left:'10.4%',top:'43.6%' },
+  memoCat:    { left:'7.6%', top:'37.8%' },
+  memoBottom: { left:'12.5%',top:'44.8%' },
 }
 
 const key = 'link-desk-v3:' + props.owner

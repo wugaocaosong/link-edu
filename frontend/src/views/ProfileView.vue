@@ -4,15 +4,68 @@
     <p v-if="profileError" class="dock-hint studio-error" role="alert">{{ profileError }} <button type="button" :disabled="profileLoading" @click="load">重新加载</button></p>
 
     <div ref="contentScroll" class="page-scroll" data-tour="profile">
-    <header v-if="isStudio && page === 'center'" class="folio-head">
-      <h1>微格训练成绩单</h1>
-      <details><summary>考前说明</summary><p>核对考生信息后，到办公桌选课，在演绎厅完成训练。成绩栏汇总你的等级、徽章和最近评课。</p><button type="button" @click="startTour">查看操作指引</button></details>
-    </header>
     <h1 v-if="isStudio && page === 'settings'" class="workshop-title">教室装修台</h1>
-    <!-- 个人中心：身份、等级、徽章、最近训练 -->
-    <div v-if="page === 'center'" class="profile-stack">
+    <!-- 成绩单：底图只保留木框/皇冠/蜡封，三个卡片独立成层，hover 时整张浮起 -->
+    <div v-if="isStudio && page === 'center'" class="scorecard">
+      <div class="scorecard__stage">
+        <h1 class="sc-title">微格训练成绩单</h1>
+        <div class="sc-subtitle"><i></i><span class="sc-stars">✦✦</span><em>Training Report</em><span class="sc-stars">✦✦</span><i></i></div>
+
+        <h2 class="sc-section sc-section--identity">考生信息</h2>
+        <div class="sc-archive" aria-label="档案完整度">
+          <span>档案完整度</span><b>{{ profileCompleteness }}%</b>
+          <i><em :style="{ width: `${profileCompleteness}%` }"></em></i>
+        </div>
+
+        <span class="sc-label sc-label--name">姓名</span>
+        <span class="sc-label sc-label--role">角色</span>
+        <span class="sc-label sc-label--school">学校</span>
+        <span class="sc-label sc-label--major">专业</span>
+        <span class="sc-label sc-label--grade">年级</span>
+        <span class="sc-label sc-label--bio">自我介绍</span>
+
+        <input v-model="form.name" class="sc-field sc-name" aria-label="姓名" placeholder="同学" @blur="save" @keyup.enter="$event.target.blur()" />
+        <select v-model="form.role" class="sc-field sc-role" aria-label="角色" @change="save">
+          <option value="student">师范生</option>
+          <option value="teacher">指导教师</option>
+        </select>
+        <input v-model="form.school" class="sc-field sc-school" aria-label="学校" @blur="save" @keyup.enter="$event.target.blur()" />
+        <input v-model="form.major" class="sc-field sc-major" aria-label="专业" @blur="save" @keyup.enter="$event.target.blur()" />
+        <input v-model="form.grade" class="sc-field sc-grade" aria-label="年级" placeholder="如本科二年级" @blur="save" @keyup.enter="$event.target.blur()" />
+        <textarea v-model="form.bio" class="sc-field sc-bio" aria-label="自我介绍" @blur="save"></textarea>
+
+        <button class="sc-card sc-card--grade" type="button" aria-label="查看成绩详情" @click="router.push('/ai-review')">
+          <img src="/assets/desk/report/card-grade.png" alt="" aria-hidden="true" />
+          <span class="sc-section sc-section--level">成绩栏</span>
+          <span class="sc-lv">{{ profile.level_label || 'Lv.1 微格学员' }}</span>
+          <span class="sc-hint">完成训练可提升等级</span>
+          <span class="sc-xp">经验 {{ profile.xp || 0 }} · 累计训练 {{ profile.session_count || 0 }} 次</span>
+          <span class="sc-xp-bar" :style="{ width: `${Math.max(2, profile.xp_percent || 0)}%` }"></span>
+          <span class="sc-metric">{{ recent.length ? `最近 ${recent[0].overall_score} 分` : '暂无评分' }}</span>
+        </button>
+
+        <button class="sc-card sc-card--badge" type="button" aria-label="进入徽章墙" @click="router.push('/profile/badges')">
+          <img src="/assets/desk/report/card-badge.png" alt="" aria-hidden="true" />
+          <span class="sc-section sc-section--badge">徽章墙</span>
+          <span class="sc-badge-copy">完成训练后，在这里查看获得的徽章。</span>
+          <span class="sc-badge-count">{{ earnedBadgeCount }} / 8 已点亮</span>
+        </button>
+
+        <button class="sc-card sc-card--recent" type="button" aria-label="查看最近训练摘要" @click="openLatestReview">
+          <img src="/assets/desk/report/card-recent.png" alt="" aria-hidden="true" />
+          <span class="sc-section sc-section--recent">最近训练摘要</span>
+          <span class="sc-recent-score" v-if="recent.length">{{ recent[0].overall_score }} 分</span>
+        </button>
+
+        <p v-if="saved" class="sc-status" role="status">档案已保存</p>
+        <p v-else-if="saveError" class="sc-status sc-status--error" role="alert">{{ saveError }}</p>
+        <p v-else-if="saving" class="sc-status" role="status">正在保存…</p>
+      </div>
+    </div>
+    <!-- 个人中心：身份、等级、徽章、最近训练（非 studio 场景） -->
+    <div v-else-if="page === 'center'" class="profile-stack">
       <section class="identity-card">
-        <header v-if="isStudio" class="studio-section-heading"><h2>考生信息</h2></header>
+        <header v-if="isStudio" class="studio-section-heading"><h2><img v-if="isStudio" class="block-icon" src="/assets/desk/report/icon-laurel.png" alt="" aria-hidden="true" />考生信息</h2></header>
         <div class="identity-card__face">
           <b>{{ initial }}</b>
           <div>
@@ -40,7 +93,6 @@
       </section>
 
       <section class="level-card">
-        <h2 v-if="isStudio" class="profile-block-title">成绩栏</h2>
         <div class="level-card__meta">
           <strong>{{ profile.level_label || 'Lv.1 微格学员' }}</strong>
           <span>{{ profile.next_hint || '完成训练可提升等级' }}</span>
@@ -52,10 +104,11 @@
       </section>
 
       <section class="profile-badges">
-        <h3 class="profile-block-title">徽章墙</h3>
+        <div class="profile-badges__head">
+          <h3>徽章墙</h3>
+        </div>
         <div class="badge-grid">
           <article v-for="item in badges" :key="item.id" :class="{ earned: item.earned }">
-            <StudioArt v-if="isStudio" kind="badge" :index="badgeArtIndex(item)" />
             <div class="badge-copy">
             <strong>{{ item.name }}</strong>
             <span>{{ item.hint }}</span>
@@ -63,11 +116,10 @@
             </div>
           </article>
         </div>
-        <p v-if="!badges.length" class="dock-hint">{{ profileLoading ? '正在整理成长记录…' : profileError ? '重新加载档案后查看徽章。' : '完成训练后，在这里查看获得的徽章。' }}</p>
       </section>
 
       <section class="profile-recent">
-        <h3 class="profile-block-title">最近训练摘要</h3>
+        <h3>最近训练摘要</h3>
         <div v-if="recent.length" class="recent-list">
           <button
             v-for="item in recent"
@@ -277,6 +329,11 @@ const initial = computed(() => (form.name || profile.value.name || '临').slice(
 const roleLabel = computed(() => (form.role === 'teacher' ? '指导教师' : '师范生'))
 const badges = computed(() => profile.value.badges || [])
 const recent = computed(() => profile.value.recent_feedbacks || [])
+const earnedBadgeCount = computed(() => badges.value.filter((item) => item.earned).length)
+const profileCompleteness = computed(() => {
+  const fields = [form.name, form.school, form.major, form.grade, form.bio]
+  return Math.round(fields.filter((value) => String(value || '').trim()).length / fields.length * 100)
+})
 
 watch(() => route.query.tab, () => {
   nextTick(() => { if (contentScroll.value) contentScroll.value.scrollTop = 0 })
@@ -397,6 +454,11 @@ function openReview(id) {
   router.push({ path: '/ai-review', query: { feedbackId: id } })
 }
 
+function openLatestReview() {
+  if (recent.value.length) openReview(recent.value[0].id)
+  else router.push('/ai-review')
+}
+
 
 async function copyEmail() {
   copied.value = false
@@ -436,3 +498,85 @@ async function submitMessage() {
   }
 }
 </script>
+
+<style scoped>
+/* ==== 成绩单：纸面是底图，右侧卡片是独立图层，整卡浮起 ==== */
+.profile-page{position:relative}
+.scorecard{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.scorecard__stage{
+  position:relative;width:100%;height:100%;max-width:1435px;aspect-ratio:1435/920;margin:auto;
+  --sc-ink:#3b2b20;      /* 主文字色 */
+  --sc-ink-2:#54402e;    /* 次级文字色 */
+  --sc-serif:"Songti SC","SimSun","Noto Serif CJK SC",serif;
+}
+.scorecard__stage :is(.sc-title,.sc-subtitle,.sc-section--identity,.sc-archive,.sc-label,.sc-field,.sc-status){position:absolute;box-sizing:border-box;margin:0}
+
+/* 标题 */
+.sc-title{left:32.06%;top:20.11%;width:25.78%;height:6.09%;text-align:center;
+  font:700 clamp(20px,2.05vw,34px)/1.15 var(--sc-serif);color:#332319;letter-spacing:.06em;
+  display:flex;align-items:center;justify-content:center}
+.sc-subtitle{left:32.06%;top:27.39%;width:25.78%;height:3.48%;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.sc-subtitle em{font:italic 600 clamp(12px,1.05vw,17px)/1 Georgia,var(--sc-serif);color:#7d5637;letter-spacing:.04em;white-space:nowrap;flex:0 0 auto}
+.sc-subtitle .sc-stars{font:400 clamp(10px,.8vw,13px)/1 var(--sc-serif);color:#a97c48;letter-spacing:.1em;white-space:nowrap;flex:0 0 auto}
+.sc-subtitle i{display:block;height:1px;flex:1 1 0;min-width:10px;background:linear-gradient(90deg,transparent,#b98d55)}
+.sc-subtitle i:last-child{background:linear-gradient(90deg,#b98d55,transparent)}
+
+/* 左侧考生信息：保持原位置不动 */
+.sc-section{font:700 clamp(13px,1.15vw,19px)/1 var(--sc-serif);color:var(--sc-ink);display:flex;align-items:center;letter-spacing:.04em}
+.sc-section--identity{left:18.12%;top:35.22%;width:6.97%;height:3.26%}
+.sc-archive{left:18.12%;top:39.6%;width:24%;height:3.1%;display:flex;align-items:center;gap:8px;font:600 clamp(10px,.85vw,14px)/1 var(--sc-serif);color:var(--sc-ink)}
+.sc-archive b{font-weight:700;color:#7a5134}
+.sc-archive i{display:block;flex:1;height:4px;border-radius:4px;background:rgba(124,84,45,.16);overflow:hidden}
+.sc-archive em{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#c39a5f,#e6c894);transition:width .3s}
+.sc-label{font:600 clamp(11px,1vw,16px)/1 var(--sc-serif);color:var(--sc-ink);display:flex;align-items:center;letter-spacing:.04em}
+.sc-label--name{left:14.63%;top:44.24%;width:2.86%;height:2.28%}
+.sc-label--role{left:30.59%;top:44.24%;width:2.93%;height:2.28%}
+.sc-label--school{left:14.70%;top:53.04%;width:2.86%;height:2.39%}
+.sc-label--major{left:30.66%;top:53.04%;width:2.86%;height:2.39%}
+.sc-label--grade{left:14.63%;top:62.07%;width:2.93%;height:2.39%}
+.sc-label--bio{left:14.77%;top:70.87%;width:5.30%;height:2.39%}
+.sc-field{border:0;background:transparent;color:var(--sc-ink);font:400 clamp(11px,1vw,16px)/1.2 var(--sc-serif);padding:0 2%;outline:none;resize:none;overflow:hidden;letter-spacing:.03em}
+.sc-field::placeholder{color:#9a846c}
+.sc-field:focus{background:rgba(255,248,232,.34);border-radius:4px}
+.sc-role{appearance:none;-webkit-appearance:none;cursor:pointer}
+.sc-name{left:15.68%;top:47.28%;width:13.31%;height:3.70%}
+.sc-role{left:31.36%;top:47.28%;width:11.57%;height:3.70%}
+.sc-school{left:15.68%;top:56.52%;width:13.31%;height:3.70%}
+.sc-major{left:31.36%;top:56.52%;width:11.57%;height:3.70%}
+.sc-grade{left:15.68%;top:65.54%;width:13.31%;height:3.80%}
+.sc-bio{left:15.68%;top:74.67%;width:27.25%;height:9.02%;padding-top:.4%}
+
+/* 右侧卡片：图片 + 文字同一层，整卡浮起，不再有白色透明覆盖 */
+.sc-card{
+  position:absolute;display:block;padding:0;border:0;background:transparent;
+  cursor:pointer;transform-origin:center center;
+  transition:transform .26s cubic-bezier(.2,.75,.25,1),filter .26s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.sc-card img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none}
+.sc-card:hover,.sc-card:focus-visible{
+  transform:translateY(-10px) scale(1.025);
+  filter:drop-shadow(0 12px 16px rgba(80,48,21,.26));
+  outline:0;z-index:6;
+}
+.sc-card--grade{left:45.85%;top:31.63%;width:38.96%;height:22.61%}
+.sc-card--badge{left:45.85%;top:54.67%;width:38.96%;height:18.04%}
+.sc-card--recent{left:45.85%;top:73.59%;width:38.96%;height:11.52%}
+.sc-card :is(.sc-section,.sc-lv,.sc-hint,.sc-xp,.sc-xp-bar,.sc-badge-copy,.sc-metric,.sc-badge-count,.sc-recent-score){position:absolute;box-sizing:border-box;margin:0;line-height:1;white-space:nowrap}
+.sc-card .sc-section{left:16.6%;font:700 clamp(13px,1.15vw,19px)/1 var(--sc-serif);color:var(--sc-ink)}
+.sc-card--grade .sc-section{top:18.3%}
+.sc-card--badge .sc-section{top:22.9%}
+.sc-card--recent .sc-section{top:37.7%}
+.sc-lv{left:3.9%;top:43.8%;width:24%;font:700 clamp(12px,1.1vw,18px)/1 var(--sc-serif);color:var(--sc-ink);display:flex;align-items:center}
+.sc-hint{left:63%;top:47.1%;width:32%;font:400 clamp(10px,.9vw,14px)/1 var(--sc-serif);color:var(--sc-ink-2);display:flex;align-items:center;justify-content:flex-end}
+.sc-xp{left:3.9%;top:75%;width:52%;font:400 clamp(11px,.95vw,15px)/1 var(--sc-serif);color:var(--sc-ink-2);display:flex;align-items:center}
+.sc-badge-copy{left:3.9%;top:62%;width:70%;font:400 clamp(11px,.95vw,15px)/1 var(--sc-serif);color:var(--sc-ink-2);display:flex;align-items:center}
+.sc-xp-bar{left:3.9%;top:63.9%;height:5%;max-height:8px;border-radius:6px;background:linear-gradient(90deg,#c39a5f,#e6c894);box-shadow:0 1px 2px #6b472a22;transition:width .35s}
+.sc-metric,.sc-badge-count{right:4%;font:600 clamp(10px,.85vw,14px)/1 var(--sc-serif);color:#7a5134;background:rgba(255,247,228,.42);border:1px solid rgba(151,105,57,.22);border-radius:999px;padding:4px 9px}
+.sc-metric{bottom:12%}
+.sc-badge-count{bottom:12%}
+.sc-recent-score{right:9%;top:37.7%;font:700 clamp(11px,.95vw,15px)/1 var(--sc-serif);color:#8a5b36}
+.sc-status{left:15.68%;top:86%;width:28%;font:400 clamp(10px,.9vw,13px)/1.4 var(--sc-serif);color:var(--sc-ink-2)}
+.sc-status--error{color:#9c3b2c}
+@media(max-width:850px){.scorecard__stage{width:100%;height:auto}}
+</style>
