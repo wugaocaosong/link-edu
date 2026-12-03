@@ -1,5 +1,5 @@
 <template>
-  <main v-ambient-ui="!isAcademy && !isStudio" class="dashboard app-shell" :class="{ immersive: immersive, 'sidebar-folded': sidebarFolded, 'protected-shell': protectedShell, 'studio-ui': isStudio, 'membership-shell': route.path === '/membership', 'desk-fullscreen': isStudio && (['/courses','/dashboard','/growth'].includes(route.path) || archiveCoverPage) }">
+  <main v-ambient-ui="!isAcademy && !isStudio" class="dashboard app-shell" :class="{ immersive: immersive, 'sidebar-folded': sidebarFolded, 'protected-shell': protectedShell, 'studio-ui': isStudio, 'membership-shell': route.path === '/membership', 'badge-wall-shell': route.path === '/profile/badges', 'desk-fullscreen': isStudio && (['/courses','/dashboard','/growth'].includes(route.path) || archiveCoverPage) }">
     <a class="skip-content" href="#workspace-content">跳到页面内容</a>
     <AmbientVideo
       v-if="!immersive && !protectedShell && !isAcademy && !isStudio"
@@ -55,10 +55,16 @@
           <ThemeSwitcher />
           <UiVersionSwitcher />
         </template>
-        <details v-else ref="appearance" class="shell-appearance" @click.stop @keydown.esc.stop.prevent="closeAppearance">
-          <summary><span aria-hidden="true">◐</span> 外观</summary>
-          <div class="appearance-panel"><strong>界面外观</strong><ThemeSwitcher /><UiVersionSwitcher /></div>
-        </details>
+        <div v-else ref="appearance" class="shell-appearance" :class="{ 'is-open': appearanceOpen }" @click.stop @keydown.esc.stop.prevent="closeAppearance">
+          <button
+            class="appearance-trigger"
+            type="button"
+            aria-controls="appearance-panel"
+            :aria-expanded="appearanceOpen"
+            @click="appearanceOpen = !appearanceOpen"
+          ><span aria-hidden="true">◐</span> 外观</button>
+          <div v-if="appearanceOpen" id="appearance-panel" class="appearance-panel"><strong>界面外观</strong><ThemeSwitcher /><UiVersionSwitcher /></div>
+        </div>
         <div class="profile" @keydown.esc.stop.prevent="closeProfile" @focusout="leaveProfile">
           <button
             ref="profileTrigger"
@@ -138,11 +144,12 @@ const search = ref('')
 const sidebarFolded = ref(false)
 const menuOpen = ref(false)
 const appearance = ref(null)
+const appearanceOpen = ref(false)
 const profileTrigger = ref(null)
 
 const nav = [
   ...(import.meta.env.VITE_ADAPTIVE_ENABLED === 'true' ? [{ label: '自适应学习', to: '/adaptive', icon: 'M4 19V5h16v14H4zm4-9h8M8 14h5' }] : []),
-  { label: '标签墙', to: '/dashboard', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
+  { label: '工作台', to: '/dashboard', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
   { label: '办公桌', to: '/courses', icon: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1zm0 0v15' },
   { label: '演绎厅', to: '/classroom', icon: 'M3 3h18v15H3zM10 7l5 3.5-5 3.5zM8 21h8m-4-3v3' },
   { label: '档案袋', to: '/ai-review', icon: 'M4 3v17h17M9 15V9m5 6V5m5 10v-5' },
@@ -186,12 +193,12 @@ function logout() {
 
 function closeMenu() {
   menuOpen.value = false
-  if (appearance.value) appearance.value.open = false
+  appearanceOpen.value = false
 }
 
 function closeAppearance() {
-  if (appearance.value) appearance.value.open = false
-  appearance.value?.querySelector('summary')?.focus()
+  appearanceOpen.value = false
+  appearance.value?.querySelector('.appearance-trigger')?.focus()
 }
 
 function closeProfile() {

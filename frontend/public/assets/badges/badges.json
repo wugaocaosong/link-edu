@@ -1,0 +1,69 @@
+{
+  "board": "/assets/badges/board-bg.jpg",
+  "cards": [
+    {
+      "id": 1,
+      "file": "/assets/badges/badge-1.png",
+      "left": 21.443,
+      "top": 18.061,
+      "width": 13.093,
+      "height": 26.424
+    },
+    {
+      "id": 2,
+      "file": "/assets/badges/badge-2.png",
+      "left": 36.673,
+      "top": 18.061,
+      "width": 13.226,
+      "height": 26.424
+    },
+    {
+      "id": 3,
+      "file": "/assets/badges/badge-3.png",
+      "left": 52.171,
+      "top": 18.061,
+      "width": 13.226,
+      "height": 26.424
+    },
+    {
+      "id": 4,
+      "file": "/assets/badges/badge-4.png",
+      "left": 67.802,
+      "top": 18.061,
+      "width": 13.226,
+      "height": 26.424
+    },
+    {
+      "id": 5,
+      "file": "/assets/badges/badge-5.png",
+      "left": 21.443,
+      "top": 46.909,
+      "width": 13.093,
+      "height": 26.424
+    },
+    {
+      "id": 6,
+      "file": "/assets/badges/badge-6.png",
+      "left": 36.673,
+      "top": 46.909,
+      "width": 13.226,
+      "height": 26.424
+    },
+    {
+      "id": 7,
+      "file": "/assets/badges/badge-7.png",
+      "left": 52.171,
+      "top": 46.909,
+      "width": 13.226,
+      "height": 26.424
+    },
+    {
+      "id": 8,
+      "file": "/assets/badges/badge-8.png",
+      "left": 67.802,
+      "top": 46.909,
+      "width": 13.226,
+      "height": 26.424
+    }
+  ]
+}

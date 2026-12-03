@@ -11,6 +11,7 @@ const ClassroomView = () => import('./views/ClassroomView.vue')
 const AiReviewView = () => import('./views/AiReviewHub.vue')
 const ResourcesView = () => import('./views/ResourcesView.vue')
 const ProfileView = () => import('./views/ProfileView.vue')
+const BadgeWallView = () => import('./views/BadgeWallView.vue')
 const MembershipView = () => import('./views/MembershipView.vue')
 const RagKnowledgeView = () => import('./views/RagKnowledgeView.vue')
 import { useAuthStore } from './stores/auth'
@@ -25,6 +26,15 @@ import './themes/warm-studio.css'
 import './themes/studio-scenes.css'
 import { initializeTheme } from './utils/uiTheme.js'
 import { initializeUiVersion } from './utils/uiVersion.js'
+
+// 公开演示站：server.js 会把首页重定向到 ?preview=1，这里注入演示登录态与工作室版本。
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1') {
+  try {
+    localStorage.setItem('link_token', 'mocktoken')
+    localStorage.setItem('link-ui-version', 'studio')
+    localStorage.setItem('link_tour:1:2026-10-1', 'skipped')
+  } catch {}
+}
 
 const disposeTheme = initializeTheme()
 const disposeVersion = initializeUiVersion()
@@ -53,6 +63,7 @@ const router = createRouter({
         { path: 'knowledge', component: RagKnowledgeView, meta: { crumb: '知识库  /  检索与语料' } },
         { path: 'profile', component: ProfileView, meta: { crumb: '个人中心' } },
         { path: 'membership', component: MembershipView, meta: { crumb: '会员中心' } },
+        { path: 'profile/badges', component: BadgeWallView, meta: { crumb: '个人中心  /  徽章墙' } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
