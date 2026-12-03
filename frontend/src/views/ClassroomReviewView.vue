@@ -150,7 +150,7 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
     <div ref="archiveSceneElement" class="archive-scene" :class="{'archive-scene--full':archiveSceneOnly}" :aria-hidden="archiveSceneOnly?undefined:'true'">
       <img class="archive-scene-base" :class="{'is-hidden':archivePapersVisible}" :src="archiveSceneOnly?'/assets/archive-cover.png':'/assets/report-paper-background.png'" alt="" />
       <img v-if="archiveSceneOnly" class="archive-scene-papers" :class="{'is-visible':archivePapersVisible}" src="/assets/growth-archive-desk.png" alt="" @load="placeArchivePaperOverlay" />
-      <ArchivePlantGlow v-if="archiveSceneOnly" :scene-element="archiveSceneElement" />
+      <ArchivePlantGlow v-if="archiveSceneOnly" :scene-element="archiveSceneElement" :completed-lessons="endedHistory" :lessons-loaded="!loading&&!historyLoading" />
       <ArchiveCoverBag v-if="archiveSceneOnly && !archiveBagDone" :scene-element="archiveSceneElement" @play-video="playArchiveOpening" />
       <svg v-if="archiveSceneOnly" ref="archivePaperOverlay" class="archive-paper-report-overlay" :class="{'is-visible':archivePapersVisible}" viewBox="0 0 1200 675" preserveAspectRatio="none" role="group" aria-label="白纸上的最近和历史评课报告">
         <g v-for="(item,historyIndex) in (archivePapersVisible?archiveReports.slice(1,5):[])" :key="item.session_id" class="archive-paper-history" :transform="archiveHistoryPlacements[historyIndex]?.transform" role="link" tabindex="0" :aria-label="`历史报告，${shortArchiveDate(item.created_at)}，点击查看`" @click="openArchiveReport(item)" @keydown="archiveReportKeydown($event,item)">

@@ -22,12 +22,19 @@ function replayAt(event){
 const priorityRecommendations=computed(()=>view.value.coachingFocuses
   .filter(item=>item.recommendation)
   .slice(0,3));
+function conciseCoachText(value,maxLength=92){
+  const text=withEvidenceTimes(value).replace(/\s+/g,' ').trim();
+  if(text.length<=maxLength)return text;
+  const sample=text.slice(0,maxLength);
+  const lastBoundary=Math.max(sample.lastIndexOf('，'),sample.lastIndexOf('；'),sample.lastIndexOf('。'));
+  const end=lastBoundary>=Math.floor(maxLength*.58)?lastBoundary+1:maxLength;
+  return `${text.slice(0,end).replace(/[，；\s]+$/,'')}…`;
+}
 const lessonCases=computed(()=>{
   const topic=String(props.room?.topic||props.room?.report?.topic||'').toLowerCase();
   if(/分数|分之一|分数的初步认识/.test(topic))return [
-    {title:'《认识几分之一》校优质课案例',meta:'同主题 · 教学设计、课件与教学实录',why:'可对照平均分情境如何过渡到分数表示，以及折纸活动怎样服务概念理解。',award:'校优质课一等奖（清单标注）',awardTone:'verified',url:'https://sxsfrz.xxu.edu.cn/info/1040/1351.htm',source:'新乡学院数学与统计学院案例清单',materials:['教学设计','课件','教学实录'],focusTags:['情境到概念','折纸与表征','概念理解']},
-    {title:'人教版三年级《认识几分之一》',meta:'同主题 · 郑州市小学数学优课评比视频',why:'可重点比较分物情境、学生操作和追问理由的安排。',award:'收录页面标注“优课评比视频”，奖项结果未独立核验',awardTone:'unverified',url:'https://m.yanxiuwang.cn/Course/play/course_id/63580.html',source:'51教师听课网课例页面',materials:['课堂视频'],focusTags:['分物情境','学生操作','追问理由']},
-    {title:'苏教版三年级《认识几分之一》优质课',meta:'同主题 · 课堂视频及教学资源',why:'可对照不同教材版本如何用折纸、图示和生活情境建立几分之一。',award:'页面收录县级优课教学设计，具体课例奖项需以原始材料为准',awardTone:'unverified',url:'https://www.renjiaoshe.com/sp/89848.html',source:'教师之家课例与资源页',materials:['课堂视频','教学资源'],focusTags:['教材版本','折纸操作','图示表征']},
+    {title:'2024年全国“田家炳杯”小学数学决赛入围作品——分数的初步认识',meta:'同课题 · 课堂试讲视频',why:'可对照决赛课例如何从具体情境引出分数，并组织概念说明与课堂互动。',award:'视频标题标注：决赛入围作品',awardTone:'verified',url:'https://www.bilibili.com/video/BV1CPpdzqEw3/',embedUrl:'https://player.bilibili.com/player.html?bvid=BV1CPpdzqEw3&page=1&autoplay=0&danmaku=0',source:'哔哩哔哩 · BV1CPpdzqEw3',focusTags:['情境引入','概念建构','课堂互动']},
+    {title:'《分数的初步认识》第一课时公开课',meta:'同课题 · 小学数学公开课视频',why:'可对照第一课时的教学流程、分数意义讲解和学生参与方式。',award:'视频标题标注：小学数学优质课',awardTone:'unverified',url:'https://www.bilibili.com/video/BV1hmxx64Ems/',embedUrl:'https://player.bilibili.com/player.html?bvid=BV1hmxx64Ems&page=1&autoplay=0&danmaku=0',source:'哔哩哔哩 · BV1hmxx64Ems',focusTags:['教学流程','分数意义','学生参与']},
   ];
   return [];
 });
@@ -120,12 +127,12 @@ const teachingProfileSummary=computed(()=>{
   const improvement=evidencedFocuses.find(item=>item!==positive&&item.recommendation)||evidencedFocuses.find(item=>item.recommendation);
   const concise=value=>withEvidenceTimes(value).replace(/\s+/g,' ').trim().replace(/[；。]+$/,'').slice(0,52);
   const praise=positive
-    ? `做得好的地方：${positive.label}方面有值得肯定的表现，${concise(positive.observation)||'课堂中呈现了相应的教学实践'}`
-    : '做得好的地方：本节课堂记录中有可供复盘的教学内容与课堂表现';
+    ? `${positive.label}方面有值得肯定的表现，${concise(positive.observation)||'课堂中呈现了相应的教学实践'}`
+    : '本节课堂记录中有可供复盘的教学内容与课堂表现';
   const next=improvement
-    ? `可以改进的地方：${improvement.label}方面，${concise(improvement.recommendation)||'可结合本节教学目标进一步打磨'}`
-    : '可以改进的地方：本节暂未形成明确的改进建议，可结合教学目标、课堂节奏和师生互动继续复盘';
-  return `${praise}。${next}。`;
+    ? `${improvement.label}方面，${concise(improvement.recommendation)||'可结合本节教学目标进一步打磨'}`
+    : '本节暂未形成明确的改进建议，可结合教学目标、课堂节奏和师生互动继续复盘';
+  return {praise,next};
 });
 const mmEvents=computed(()=>(props.room.events||[]).filter(event=>event.type==='mm_tba_action'));
 const mmStatus=computed(()=>(props.room.events||[]).filter(event=>event.type==='mm_tba_status').at(-1)?.data);
@@ -278,16 +285,47 @@ function regenerate(){
       <section class="review-panel report-video-panel" aria-labelledby="report-video-heading">
         <ClassroomReplay :room="room" :event="activeReplayEvent" recording-title="本节课堂录像" />
       </section>
+      <section v-if="view.hasReport" class="review-panel report-evidence-visuals" aria-labelledby="evidence-visuals-heading">
+        <div class="report-section-title"><div><p class="review-eyebrow">EVIDENCE IN PICTURES</p><h2 id="evidence-visuals-heading">课堂记录可视化</h2></div><span>按本节已保存记录统计</span></div>
+        <div class="report-evidence-visuals__grid">
+          <section class="report-evidence-chart" aria-labelledby="evidence-mix-heading">
+            <div><h3 id="evidence-mix-heading">记录类型构成</h3><p>各类已保存课堂事件数量</p></div>
+            <div class="report-evidence-donut-layout">
+              <div class="report-evidence-donut" :class="{'is-empty':!evidenceMix.total}" :style="evidenceMix.style" role="img" :aria-label="`共${evidenceMix.total}条记录：${evidenceMix.rows.map(row=>`${row.label}${row.count}条`).join('，')}`"><div><strong>{{evidenceMix.total}}</strong><span>条记录</span></div></div>
+              <ul class="report-evidence-legend"><li v-for="item in evidenceMix.rows" :key="item.key"><span :style="{background:item.color}"/><b>{{item.label}}</b><small>{{item.count}} 条 · {{item.share}}%</small></li></ul>
+            </div>
+            <small class="report-evidence-chart__note">模拟学生发言与播放记录分开展示；事件数量不代表教学质量。</small>
+          </section>
+          <section class="report-evidence-chart report-transcript-chart" aria-labelledby="transcript-chart-heading">
+            <div><h3 id="transcript-chart-heading">教师转写在课堂中的分布</h3><p>按课堂时长均分为 6 段；点击柱形回看该时段</p></div>
+            <div v-if="view.metrics.transcripts" class="report-transcript-bars" role="group" aria-label="教师转写数量分布柱状图">
+              <button v-for="bucket in transcriptTimeline" :key="bucket.key" type="button" :disabled="!bucket.count" :aria-label="`${bucket.label}，${bucket.count}条教师转写，点击回看`" :title="`${bucket.label} · ${bucket.count} 条转写`" @click="showEvidence(bucket.events,`${bucket.label} · 教师转写`)"><span class="report-transcript-bars__count">{{bucket.count||''}}</span><i :style="{height:`${bucket.height}%`}"/><small>{{bucket.label}}</small></button>
+            </div>
+            <p v-else class="report-evidence-chart__empty">本节没有带时间戳的教师转写，暂时无法绘制时间分布。</p>
+            <small class="report-evidence-chart__note">柱高只表示该时段保存的转写条数，不代表教师语速或讲授质量。</small>
+          </section>
+        </div>
+      </section>
+      <section class="review-panel report-evidence-map" aria-labelledby="evidence-heading">
+        <div class="report-section-title"><div><p class="review-eyebrow">{{ view.hasReport?'03':'01' }} / EVIDENCE MAP</p><h2 id="evidence-heading"><ListDetails aria-hidden="true" />课堂证据时间线</h2></div><button class="review-button no-print" @click="showEvidence(view.events,'全部课堂记录')">全部 {{ view.events.length }} 条<ArrowUpRight aria-hidden="true" /></button></div>
+        <p class="review-caption">每个刻度是一条事件；密度不代表质量或持续时长。完整播放需关联学生回复，并排除失败、取消与打断。</p>
+        <div class="evidence-map" aria-label="课堂事件分层时间线">
+          <button v-for="lane in view.lanes" :key="lane.key" class="evidence-lane" :class="lane.key" :disabled="!lane.count" :aria-label="lane.label+'，'+lane.count+' 条，查看记录'" @click="showEvidence(lane.allEvents,lane.label+' · 记录')"><span>{{ lane.label }}</span><span class="lane-track" aria-hidden="true"><i v-for="event in lane.events" :key="event.id" :style="{left:event.position+'%'}"/></span><b>{{ lane.count }}</b></button>
+          <div class="evidence-time-axis" aria-hidden="true"><span>0:00</span><span>{{ time(view.span/2) }}</span><span>{{ time(view.span) }}</span></div>
+        </div>
+        <p v-if="view.duration===null || view.untimed" class="review-caption">{{ view.duration===null?'课堂时长未记录，横轴为已知事件跨度。':'' }}{{ view.untimed ? view.untimed+' 条事件没有有效时间戳，仅在记录列表展示。' : '' }}</p>
+      </section>
       <section class="report-video-suggestions" aria-labelledby="video-suggestions-heading">
         <div class="report-video-suggestions__heading"><p class="review-eyebrow">NEXT PRACTICE</p><h2 id="video-suggestions-heading">下一次可以这样练</h2><span>点时间直接回看录像</span></div>
         <article v-for="(item,index) in priorityRecommendations" :key="item.key" class="report-video-suggestion">
           <span class="report-video-suggestion__number">0{{index+1}}</span>
           <div class="report-video-suggestion__body">
             <h3>{{item.label}}</h3>
-            <p class="report-video-suggestion__observation"><b>课堂表现</b>{{withEvidenceTimes(item.observation)}}</p>
-            <p class="report-video-suggestion__practice"><b>下次试试</b>{{withEvidenceTimes(item.recommendation)}}</p>
+            <p class="report-video-suggestion__observation"><b>课堂表现</b>{{conciseCoachText(item.observation)}}</p>
+            <p class="report-video-suggestion__practice"><b>下次试试</b>{{conciseCoachText(item.recommendation)}}</p>
             <div v-if="focusTimeline(item).length" class="report-video-suggestion__times"><span>复盘时间</span><button v-for="point in focusTimeline(item).slice(0,4)" :key="`${item.key}-${point.event.id}`" type="button" @click="replayAt(point.event)">{{point.label}} ↗</button></div>
             <small v-else class="report-video-suggestion__no-time">本条建议暂未匹配到精确录像时间点。</small>
+            <details class="report-video-suggestion__full"><summary>展开完整观察与建议</summary><p><b>课堂表现</b>{{withEvidenceTimes(item.observation)}}</p><p><b>下次试试</b>{{withEvidenceTimes(item.recommendation)}}</p></details>
           </div>
         </article>
         <p v-if="!priorityRecommendations.length" class="report-video-suggestions__empty">本节暂未形成可关联录像时间点的建议。报告仍保留课堂观察和证据说明。</p>
@@ -300,7 +338,6 @@ function regenerate(){
       <section class="report-overview review-panel" aria-labelledby="report-heading">
         <div class="report-intro"><p class="review-eyebrow">CLASSROOM COACH</p><h2 id="report-heading">本节课堂教练反馈</h2><p>从可回看的课堂事实出发，整理观察与下一步练习。</p><span class="report-method-tag"><ShieldCheck aria-hidden="true" />CLASS-Secondary 相关观察主题 · LINK 辅助复盘</span></div>
         <div class="coach-summary"><strong>{{ view.coachingFocuses.length }}</strong><span>条观察反馈</span><small>{{ linkedCoachCount }} 条关联到课堂事件</small></div>
-        <div class="report-overview-note"><h3>阅读说明</h3><p>这里呈现的是 LINK 基于课堂记录生成的教练建议，不是 CLASS 正式评分或验证结果。</p><p>提到课堂表现时会标注录像时间，便于回看；虚拟学生回应会单独说明。</p></div>
       </section>
       <section v-if="view.hasReport" class="review-panel report-visual-summary" aria-labelledby="visual-summary-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">REPORT AT A GLANCE</p><h2 id="visual-summary-heading">本节概览</h2></div><span>建议条目与证据数量</span></div>
@@ -353,23 +390,20 @@ function regenerate(){
       </details>
       <section v-if="view.hasReport" class="review-panel report-teaching-profile" aria-labelledby="teaching-profile-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">TEACHING PROFILE</p><h2 id="teaching-profile-heading">本节授课特点</h2></div><span>依据本节记录归纳</span></div>
-        <p>{{ teachingProfileSummary }}</p>
+        <p class="report-teaching-profile__summary"><span class="report-teaching-profile__positive-label">做得好的地方：</span><span class="report-teaching-profile__positive">{{teachingProfileSummary.praise}}</span><span class="report-teaching-profile__improvement-label">可以改进的地方：</span><span>{{teachingProfileSummary.next}}</span></p>
         <small>结合本节课堂表现与评课建议生成，具体内容会随测评结果变化。</small>
       </section>
-      </div>
-    </div>
-    <div v-if="view.hasReport" class="report-full-width">
       <section class="review-panel report-lesson-cases" aria-labelledby="lesson-cases-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">SAME TOPIC · DIFFERENT LESSONS</p><h2 id="lesson-cases-heading">同课异构｜看看别人怎么教</h2></div><span>{{lessonCases.length?`按“${room.topic}”匹配`:'按本节课题查找'}}</span></div>
-        <p class="report-lesson-cases__intro">横向比较课例资料构成和可对照的教学切口。这里展示的是资源信息与阅读线索，不是课例质量排名；奖项信息以来源页面为准。</p>
+        <p class="report-lesson-cases__intro">两段《分数的初步认识》课堂视频，可对照教学流程、概念建构与课堂互动。奖项信息按视频页面标题标注。</p>
         <div v-if="lessonCases.length" class="report-lesson-cases__grid">
           <article v-for="item in lessonCases" :key="item.url" class="report-lesson-case">
             <div class="report-lesson-case__top"><span>{{item.meta}}</span><b :class="`case-award-${item.awardTone}`">{{item.award}}</b></div>
             <h3>{{item.title}}</h3>
-            <div class="report-case-materials" role="img" :aria-label="`资料构成：${item.materials.join('、')}`"><span v-for="(material,index) in item.materials" :key="material" :title="material"><i>0{{index+1}}</i><b>{{material}}</b></span></div>
+            <div v-if="item.embedUrl" class="report-lesson-case__video"><iframe :src="item.embedUrl" :title="item.title" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen /></div>
             <p>{{item.why}}</p>
             <div class="report-case-focus"><small>可对照</small><span v-for="focus in item.focusTags" :key="focus">{{focus}}</span></div>
-            <a :href="item.url" target="_blank" rel="noopener noreferrer">查看课例来源 ↗</a><small>{{item.source}}</small>
+            <a :href="item.url" target="_blank" rel="noopener noreferrer">在哔哩哔哩打开 ↗</a><small>{{item.source}}</small>
           </article>
         </div>
         <div v-else class="report-lesson-search-grid">
@@ -378,6 +412,9 @@ function regenerate(){
           <a class="report-lesson-search-all" :href="lessonSearchUrl" target="_blank" rel="noopener noreferrer">打开综合搜索 ↗</a>
         </div>
       </section>
+      </div>
+    </div>
+    <div v-if="view.hasReport" class="report-full-width">
       <section class="review-panel report-profile" aria-labelledby="profile-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">02 / OBSERVATION THEMES</p><h2 id="profile-heading"><Focus2 aria-hidden="true" />课堂观察与练习建议</h2></div><span>有证据才形成观察</span></div>
         <p class="review-caption">观察主题参考 CLASS-Secondary 的领域组织；LINK 未经过该量表的正式培训、认证或本地信效度验证。</p>
@@ -411,36 +448,6 @@ function regenerate(){
         </section>
         <p v-else class="review-caption">暂无教练反馈。完成课堂采集后可生成新的证据关联建议。</p>
       </section>
-    <section v-if="view.hasReport" class="review-panel report-evidence-visuals" aria-labelledby="evidence-visuals-heading">
-      <div class="report-section-title"><div><p class="review-eyebrow">EVIDENCE IN PICTURES</p><h2 id="evidence-visuals-heading">课堂记录可视化</h2></div><span>按本节已保存记录统计</span></div>
-      <div class="report-evidence-visuals__grid">
-        <section class="report-evidence-chart" aria-labelledby="evidence-mix-heading">
-          <div><h3 id="evidence-mix-heading">记录类型构成</h3><p>各类已保存课堂事件数量</p></div>
-          <div class="report-evidence-donut-layout">
-            <div class="report-evidence-donut" :class="{'is-empty':!evidenceMix.total}" :style="evidenceMix.style" role="img" :aria-label="`共${evidenceMix.total}条记录：${evidenceMix.rows.map(row=>`${row.label}${row.count}条`).join('，')}`"><div><strong>{{evidenceMix.total}}</strong><span>条记录</span></div></div>
-            <ul class="report-evidence-legend"><li v-for="item in evidenceMix.rows" :key="item.key"><span :style="{background:item.color}"/><b>{{item.label}}</b><small>{{item.count}} 条 · {{item.share}}%</small></li></ul>
-          </div>
-          <small class="report-evidence-chart__note">模拟学生发言与播放记录分开展示；事件数量不代表教学质量。</small>
-        </section>
-        <section class="report-evidence-chart report-transcript-chart" aria-labelledby="transcript-chart-heading">
-          <div><h3 id="transcript-chart-heading">教师转写在课堂中的分布</h3><p>按课堂时长均分为 6 段；点击柱形回看该时段</p></div>
-          <div v-if="view.metrics.transcripts" class="report-transcript-bars" role="group" aria-label="教师转写数量分布柱状图">
-            <button v-for="bucket in transcriptTimeline" :key="bucket.key" type="button" :disabled="!bucket.count" :aria-label="`${bucket.label}，${bucket.count}条教师转写，点击回看`" :title="`${bucket.label} · ${bucket.count} 条转写`" @click="showEvidence(bucket.events,`${bucket.label} · 教师转写`)"><span class="report-transcript-bars__count">{{bucket.count||''}}</span><i :style="{height:`${bucket.height}%`}"/><small>{{bucket.label}}</small></button>
-          </div>
-          <p v-else class="report-evidence-chart__empty">本节没有带时间戳的教师转写，暂时无法绘制时间分布。</p>
-          <small class="report-evidence-chart__note">柱高只表示该时段保存的转写条数，不代表教师语速或讲授质量。</small>
-        </section>
-      </div>
-    </section>
-    <section class="review-panel report-evidence-map" aria-labelledby="evidence-heading">
-      <div class="report-section-title"><div><p class="review-eyebrow">{{ view.hasReport?'03':'01' }} / EVIDENCE MAP</p><h2 id="evidence-heading"><ListDetails aria-hidden="true" />课堂证据时间线</h2></div><button class="review-button no-print" @click="showEvidence(view.events,'全部课堂记录')">全部 {{ view.events.length }} 条<ArrowUpRight aria-hidden="true" /></button></div>
-      <p class="review-caption">每个刻度是一条事件；密度不代表质量或持续时长。完整播放需关联学生回复，并排除失败、取消与打断。</p>
-      <div class="evidence-map" aria-label="课堂事件分层时间线">
-        <button v-for="lane in view.lanes" :key="lane.key" class="evidence-lane" :class="lane.key" :disabled="!lane.count" :aria-label="lane.label+'，'+lane.count+' 条，查看记录'" @click="showEvidence(lane.allEvents,lane.label+' · 记录')"><span>{{ lane.label }}</span><span class="lane-track" aria-hidden="true"><i v-for="event in lane.events" :key="event.id" :style="{left:event.position+'%'}" /></span><b>{{ lane.count }}</b></button>
-        <div class="evidence-time-axis" aria-hidden="true"><span>0:00</span><span>{{ time(view.span/2) }}</span><span>{{ time(view.span) }}</span></div>
-      </div>
-      <p v-if="view.duration===null || view.untimed" class="review-caption">{{ view.duration===null?'课堂时长未记录，横轴为已知事件跨度。':'' }}{{ view.untimed ? view.untimed+' 条事件没有有效时间戳，仅在记录列表展示。' : '' }}</p>
-    </section>
     <section v-if="room.state==='ended' && mmAvailable" class="review-panel" aria-labelledby="mm-tba-heading">
       <div class="report-section-title"><div><p class="review-eyebrow">MM-TBA</p><h2 id="mm-tba-heading">录像动作分析</h2></div><span>SlowFast ACRN · 需回看核对</span></div>
       <p class="review-caption">分析已保存到当前浏览器的课堂录像。点击后录像会传到本机后端运行 MM-TBA；临时录像在分析结束后删除。Normal 是模型的动作类别，不表示表情正常。标签不是教学评分。</p>
