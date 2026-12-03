@@ -194,3 +194,405 @@ html[data-ui-theme] .app-shell:not(.protected-shell) .workspace:has(.resource-pa
     & .resource-header-tools .resource-deck-pager {grid-column:1/-1;}
   }
 }
+
+
+/* ===== 留言板：原图直出 + 透明热区 + 点击浮出卡片 ===== */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui:not(.protected-shell) .workspace:has(.board-scene) {
+  position:relative;height:100dvh;padding:0!important;overflow:hidden;
+  & .topbar {position:absolute;inset:8px 12px auto auto;width:auto;max-width:calc(100% - 24px);min-height:0;margin:0;padding:0;z-index:8;background:transparent;border:0}
+  & :is(.page-frame,.page-slot) {height:100%;padding:0;overflow:hidden}
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui:not(.protected-shell) .profile-page--contact {
+  height:100%;min-height:0;overflow:hidden;box-sizing:border-box;padding:0;
+  background:#2a1c14 url('/assets/desk/message-board-scene.jpg') center/cover no-repeat;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui:not(.protected-shell) .profile-page--contact > .page-scroll {
+  height:100%;min-height:0;overflow:hidden;padding:0;
+}
+.board-scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.board-stage{
+  position:relative;width:min(100%, calc(100dvh * 1446 / 972));aspect-ratio:1446 / 972;max-height:100%;flex:0 0 auto;
+  --paper-ink:#4b3b2a;--paper-serif:"Songti SC","SimSun","Noto Serif CJK SC",serif;
+}
+/* 透明热区：完全贴合底图里每张纸片的位置，静止和 hover 都不改动底图 */
+.board-hot{
+  position:absolute;box-sizing:border-box;border:0;background:transparent;padding:0;margin:0;
+  border-radius:0;box-shadow:none;cursor:pointer;color:transparent;
+}
+.board-hot:hover,.board-hot:focus-visible{background:transparent;outline:0;box-shadow:none;filter:none;transform:none}
+/* 热区坐标：像素匹配底图裁切位置，1446×972 */
+.board-write   {left:75.45%;top:22.84%;width:15.21%;height:3.91%}
+.board-castle  {left:11.9%;top:28.8%;width:20.4%;height:27.7%}
+.board-envelope{left:13.9%;top:53.6%;width:21.4%;height:23.0%}
+.board-main    {left:31.6%;top:27.7%;width:34.9%;height:47.3%}
+.board-lines   {left:64.9%;top:29.6%;width:15.0%;height:33.1%}
+.board-flower  {left:80.1%;top:27.7%;width:8.8%;height:21.6%}
+.board-laurel  {left:74.7%;top:48.0%;width:16.3%;height:32.1%}
+.board-file{display:none}
+/* 浮层：半透明旧纸覆盖整幅画面，卡片固定在中央偏上 */
+.board-overlay{
+  position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  background:#1c0d06aa;backdrop-filter:blur(1px);
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card{
+  position:relative;width:min(52%,520px);max-height:82%;overflow:hidden;box-sizing:border-box;
+  padding:5% 6% 6%;text-align:center;color:var(--paper-ink);color-scheme:light;
+  background:#f4e6c8f2 url('/assets/desk/board-card-paper.png') center/100% 100% no-repeat;
+  border-radius:8px;box-shadow:0 16px 40px #140904cc;
+  font-family:var(--paper-serif);
+}
+.board-card__close{
+  position:absolute;right:3%;top:4%;width:26px;height:26px;line-height:24px;padding:0;
+  border:1px solid #a98a6377;border-radius:50%;background:#fff2d2cc;color:#5a3a1e;
+  font:600 16px/24px system-ui;cursor:pointer;
+}
+.board-card__kicker{display:block;font:600 clamp(10px,.85vw,13px)/1.4 var(--paper-serif);color:#8c5a35;letter-spacing:.12em}
+.board-card__title{margin:6px 0 10px;font:700 clamp(16px,1.6vw,26px)/1.4 var(--paper-serif);color:#6b3f1e}
+.board-card__text{margin:0 0 14px;font:400 clamp(11px,.95vw,15px)/1.8 var(--paper-serif);color:var(--paper-ink)}
+.board-card__body{max-height:46%;overflow:auto;text-align:left;scrollbar-width:thin}
+.board-card__list{list-style:none;margin:0 0 12px;padding:0;text-align:left}
+.board-card__list li{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px dashed #a98a6355;font:400 clamp(11px,.95vw,15px)/1.5 var(--paper-serif);color:#6b4a2e}
+.board-card__list li b{color:#7a4b2e}
+.board-card__photo{display:block;width:100%;max-height:36vh;object-fit:contain;border-radius:4px}
+.board-card__form{display:flex;flex-direction:column;gap:10px;text-align:left}
+.board-card__form footer,.board-card footer{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.board-note{padding:6px 2px 10px;border-bottom:1px dashed #9c7d5555}
+.board-note small{display:block;font:700 clamp(10px,.85vw,13px)/1.4 var(--paper-serif);color:#8c5a35}
+.board-note p{margin:3px 0 4px;font:400 clamp(11px,.95vw,15px)/1.6 var(--paper-serif);color:var(--paper-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.board-note footer{font:400 clamp(9px,.8vw,12px)/1 var(--paper-serif);color:#8d7355;text-align:right}
+.board-empty{margin:18px 6%;text-align:center;font:400 clamp(11px,.95vw,15px)/1.8 var(--paper-serif);color:#7a5c38}
+.board-status{margin:0 0 10px;font:400 clamp(11px,.95vw,14px)/1.5 var(--paper-serif);color:#6b3f1e}
+.board-alert{margin:0 0 8px;font:400 clamp(10px,.85vw,13px)/1.4 var(--paper-serif);color:#9c3b2c}
+.board-inline{border:0;background:none;color:#8c5a35;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.board-field{display:flex;align-items:center;gap:10px;font:700 clamp(11px,.95vw,14px)/1 var(--paper-serif);color:#7a5134}
+.board-field span{flex:0 0 56px}
+.board-field :is(select,input,textarea){min-width:0;flex:1 1 auto;border:0;border-bottom:1px solid #a98a6366;background:transparent;color:var(--paper-ink);font:400 clamp(11px,.95vw,15px)/1.5 var(--paper-serif);padding:4px 0;outline:none;color-scheme:light;box-shadow:none;border-radius:0}
+.board-field--body{align-items:flex-start}
+.board-field--body textarea{resize:vertical;min-height:110px;line-height:25px;background:repeating-linear-gradient(transparent 0 24px,#b9a98540 24px 25px)}
+/* 覆盖全局紫色按钮：卡片里的按钮统一羊皮纸风格 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene :is(button,.board-btn){
+  color:#5a3a1e;background:#fff2d2dd;border:1px solid #a98a6377;border-radius:6px;
+  box-shadow:none;font-family:var(--paper-serif);
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-btn--primary{
+  background:#7a4b2e;color:#fff4df;border-color:#7a4b2e;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-hot{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-inline{
+  background:transparent!important;border:0!important;text-decoration:underline;color:#7a4b2e!important;padding:0!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card__close{
+  background:#fff2d2cc!important;border:1px solid #a98a6377!important;border-radius:50%!important;
+}
+.board-btn{padding:7px 16px;font:600 clamp(11px,.95vw,14px)/1 var(--paper-serif);cursor:pointer}
+@media(max-width:700px){
+  .board-card{width:82%}
+}
+
+/* 表单控件：覆盖全局暗色主题的黑色背景，改成羊皮纸 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card :is(select,input,textarea){
+  background:#fff2d2e6!important;color:#4b3b2a!important;
+  border:1px solid #a98a6388!important;border-radius:4px!important;
+  box-shadow:none!important;color-scheme:light!important;
+  padding:6px 8px!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card textarea{
+  background:repeating-linear-gradient(transparent 0 24px,#b9a98540 24px 25px),#fff2d2e6!important;
+}
+
+/* 表单控件：覆盖全局暗色主题的黑色背景，改成羊皮纸 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card :is(select,input,textarea){
+  background:#fff2d2e6!important;color:#4b3b2a!important;
+  border:1px solid #a98a6388!important;border-radius:4px!important;
+  box-shadow:none!important;color-scheme:light!important;
+  padding:6px 8px!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card textarea{
+  background:repeating-linear-gradient(transparent 0 24px,#b9a98540 24px 25px),#fff2d2e6!important;
+}
+
+/* ===== 关闭按钮：覆盖全局 padding，让 × 真正居中 ===== */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card__close{
+  padding:0!important;width:30px!important;height:30px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  line-height:1!important;font:700 18px/1 system-ui!important;
+  right:3%;top:3%;box-sizing:border-box!important;
+}
+/* 收件箱：历史信件 */
+.board-mail-list{list-style:none;margin:0;padding:0}
+.board-mail-list li{border-bottom:1px dashed #a98a6355}
+.board-mail-item{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 6px;
+  background:transparent;border:0;cursor:pointer;
+}
+.board-mail-item.is-open{background:#fff2d28c}
+.board-mail-item__tag{
+  flex:0 0 auto;font:600 clamp(9px,.75vw,12px)/1.3 var(--paper-serif);
+  color:#fff4df;background:#8c5a35;border-radius:3px;padding:3px 6px;
+}
+.board-mail-item strong{flex:1 1 auto;font:700 clamp(11px,.95vw,15px)/1.4 var(--paper-serif);color:#5a3a1e}
+.board-mail-item time{flex:0 0 auto;font:400 clamp(9px,.75vw,12px)/1 var(--paper-serif);color:#8d7355}
+.board-mail-detail{padding:4px 8px 12px;font:400 clamp(11px,.95vw,15px)/1.8 var(--paper-serif);color:var(--paper-ink)}
+/* 徽章卡片：徽章格 + 跳转按钮 */
+.board-badge-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0 16px}
+.board-badge-chip{
+  min-width:64px;padding:8px 10px;border:1px dashed #a98a6388;border-radius:6px;
+  font:600 clamp(10px,.85vw,13px)/1.3 var(--paper-serif);color:#9c8a72;background:#e8d7b455;
+}
+.board-badge-chip.is-earned{color:#6b3f1e;background:#fff2d2cc;border-style:solid;border-color:#a98a63}
+/* 提醒列表 */
+.board-reminder{display:flex;align-items:flex-start;gap:10px;padding:9px 2px;border-bottom:1px dashed #a98a6355}
+.board-reminder__check{
+  flex:0 0 22px;width:22px;height:22px;padding:0;border:1px solid #a98a6388;border-radius:4px;
+  background:#fff2d2cc;color:#6b3f1e;font:700 14px/20px system-ui;cursor:pointer;
+}
+.board-reminder__check.is-done{background:#7a4b2e;color:#fff4df;border-color:#7a4b2e}
+.board-reminder__body{flex:1 1 auto;min-width:0}
+.board-reminder__body p{margin:0;font:400 clamp(11px,.95vw,15px)/1.5 var(--paper-serif);color:var(--paper-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.board-reminder__body.is-done p{text-decoration:line-through;color:#9c8a72}
+.board-reminder__body small{font:400 clamp(9px,.75vw,12px)/1 var(--paper-serif);color:#8d7355}
+.board-reminder__del{
+  flex:0 0 auto;border:0;background:transparent;color:#9c8a72;
+  font:600 18px/1 system-ui;cursor:pointer;padding:0 4px;
+}
+.board-reminder-add{display:flex;gap:8px;align-items:center;margin-top:14px}
+.board-reminder-add input{flex:1 1 auto;min-width:0}
+.board-reminder-add select{flex:0 0 90px}
+
+/* ===== 关闭按钮：覆盖全局 padding，让 × 真正居中 ===== */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card__close{
+  padding:0!important;width:30px!important;height:30px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  line-height:1!important;font:700 18px/1 system-ui!important;
+  right:3%;top:3%;box-sizing:border-box!important;
+}
+/* 收件箱：历史信件 */
+.board-mail-list{list-style:none;margin:0;padding:0}
+.board-mail-list li{border-bottom:1px dashed #a98a6355}
+.board-mail-item{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 6px;
+  background:transparent;border:0;cursor:pointer;
+}
+.board-mail-item.is-open{background:#fff2d28c}
+.board-mail-item__tag{
+  flex:0 0 auto;font:600 clamp(9px,.75vw,12px)/1.3 var(--paper-serif);
+  color:#fff4df;background:#8c5a35;border-radius:3px;padding:3px 6px;
+}
+.board-mail-item strong{flex:1 1 auto;font:700 clamp(11px,.95vw,15px)/1.4 var(--paper-serif);color:#5a3a1e}
+.board-mail-item time{flex:0 0 auto;font:400 clamp(9px,.75vw,12px)/1 var(--paper-serif);color:#8d7355}
+.board-mail-detail{padding:4px 8px 12px;font:400 clamp(11px,.95vw,15px)/1.8 var(--paper-serif);color:var(--paper-ink)}
+/* 徽章卡片：徽章格 + 跳转按钮 */
+.board-badge-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0 16px}
+.board-badge-chip{
+  min-width:64px;padding:8px 10px;border:1px dashed #a98a6388;border-radius:6px;
+  font:600 clamp(10px,.85vw,13px)/1.3 var(--paper-serif);color:#9c8a72;background:#e8d7b455;
+}
+.board-badge-chip.is-earned{color:#6b3f1e;background:#fff2d2cc;border-style:solid;border-color:#a98a63}
+/* 提醒列表 */
+.board-reminder{display:flex;align-items:flex-start;gap:10px;padding:9px 2px;border-bottom:1px dashed #a98a6355}
+.board-reminder__check{
+  flex:0 0 22px;width:22px;height:22px;padding:0;border:1px solid #a98a6388;border-radius:4px;
+  background:#fff2d2cc;color:#6b3f1e;font:700 14px/20px system-ui;cursor:pointer;
+}
+.board-reminder__check.is-done{background:#7a4b2e;color:#fff4df;border-color:#7a4b2e}
+.board-reminder__body{flex:1 1 auto;min-width:0}
+.board-reminder__body p{margin:0;font:400 clamp(11px,.95vw,15px)/1.5 var(--paper-serif);color:var(--paper-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.board-reminder__body.is-done p{text-decoration:line-through;color:#9c8a72}
+.board-reminder__body small{font:400 clamp(9px,.75vw,12px)/1 var(--paper-serif);color:#8d7355}
+.board-reminder__del{
+  flex:0 0 auto;border:0;background:transparent;color:#9c8a72;
+  font:600 18px/1 system-ui;cursor:pointer;padding:0 4px;
+}
+.board-reminder-add{display:flex;gap:8px;align-items:center;margin-top:14px}
+.board-reminder-add input{flex:1 1 auto;min-width:0}
+.board-reminder-add select{flex:0 0 90px}
+/* 提醒列表按钮：覆盖全局按钮 padding，恢复小图标样式 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-reminder__check{
+  padding:0!important;width:22px!important;height:22px!important;min-width:22px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  line-height:1!important;font:700 14px/1 system-ui!important;box-sizing:border-box!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-reminder__del{
+  padding:0 4px!important;width:auto!important;height:auto!important;min-width:0!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  line-height:1!important;font:600 18px/1 system-ui!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-reminder-add button{
+  white-space:nowrap!important;padding:8px 14px!important;flex:0 0 auto!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mail-item{
+  padding:9px 6px!important;width:100%!important;
+}
+/* 提醒列表按钮：覆盖全局按钮 padding，恢复小图标样式 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-reminder__check{
+  padding:0!important;width:22px!important;height:22px!important;min-width:22px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  line-height:1!important;font:700 14px/1 system-ui!important;box-sizing:border-box!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-reminder__del{
+  padding:0 4px!important;width:auto!important;height:auto!important;min-width:0!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  line-height:1!important;font:600 18px/1 system-ui!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-reminder-add button{
+  white-space:nowrap!important;padding:8px 14px!important;flex:0 0 auto!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mail-item{
+  padding:9px 6px!important;width:100%!important;
+}
+
+/* ===== 邮箱：左侧信件列表 + 右侧详情 ===== */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card:has(.board-mailbox){
+  width:min(88%,940px);max-width:940px;padding:3.5% 4% 4.5%;
+}
+.board-mailbox{
+  display:flex;height:min(50vh,360px);min-height:250px;margin-top:6px;
+  border:1px solid #a98a6366;border-radius:6px;overflow:hidden;text-align:left;
+  background:#fff3d955;
+}
+.board-mailbox__list{
+  flex:0 0 42%;overflow-y:auto;border-right:1px dashed #a98a6366;
+  background:#e8d5ae55;scrollbar-width:thin;
+}
+.board-mail-row{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:9px 10px;border:0;border-bottom:1px dashed #a98a6355;
+  background:transparent;cursor:pointer;color:var(--paper-ink);
+}
+.board-mail-row.is-active{background:#fff2d2cc;box-shadow:inset 3px 0 0 #7a4b2e}
+.board-mail-row__icon{
+  flex:0 0 24px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:#8c5a35;
+}
+.board-mail-row.is-read .board-mail-row__icon{opacity:.5}
+.board-mail-row__main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.board-mail-row__main strong{
+  font:700 clamp(11px,.9vw,14px)/1.3 var(--paper-serif);color:#5a3a1e;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.board-mail-row__main time{font:400 clamp(9px,.72vw,11px)/1 var(--paper-serif);color:#8d7355}
+.board-mail-row__mark{
+  flex:0 0 auto;font:600 clamp(9px,.72vw,11px)/1 var(--paper-serif);font-style:normal;
+  color:#8c5a35;border:1px solid #a98a6366;border-radius:3px;padding:2px 4px;
+}
+.board-mail-row.is-read .board-mail-row__mark{color:#9c8a72;border-color:#a98a6344}
+.board-mailbox__tools{padding:10px;display:flex;justify-content:center}
+.board-mailbox__detail{
+  flex:1 1 auto;min-width:0;padding:14px 18px;overflow-y:auto;scrollbar-width:thin;
+  display:flex;flex-direction:column;
+}
+.board-mail-detail__head{
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #a98a6355;
+}
+.board-mail-detail__head h4{
+  margin:0;font:700 clamp(14px,1.15vw,19px)/1.4 var(--paper-serif);color:#6b3f1e;
+}
+.board-mail-detail__head span{flex:0 0 auto;font:400 clamp(9px,.75vw,12px)/1 var(--paper-serif);color:#8c5a35}
+.board-mail-detail__to{margin:0 0 8px;font:700 clamp(11px,.9vw,14px)/1.5 var(--paper-serif);color:#5a3a1e}
+.board-mail-detail__text{
+  margin:0 0 14px;font:400 clamp(11px,.92vw,14px)/1.9 var(--paper-serif);
+  color:var(--paper-ink);white-space:pre-line;overflow-wrap:anywhere;flex:1 1 auto;
+}
+.board-mail-detail__rewards{display:flex;gap:14px;margin:6px 0 14px}
+.board-mail-reward{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px}
+.board-mail-reward b{font-size:24px;line-height:1}
+.board-mail-reward small{font:400 clamp(9px,.72vw,11px)/1 var(--paper-serif);color:#8d7355}
+.board-mailbox__detail-foot{display:flex;justify-content:flex-end}
+.board-mailbox__detail--empty{align-items:center;justify-content:center;color:#9c8a72}
+/* 覆盖全局按钮样式：列表行不要边框背景，底部按钮不要撑大 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mail-row{
+  padding:9px 10px!important;width:100%!important;
+  border:0!important;border-bottom:1px dashed #a98a6355!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mail-row.is-active{
+  background:#fff2d2cc!important;box-shadow:inset 3px 0 0 #7a4b2e!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mailbox :is(.board-btn,button){
+  white-space:nowrap!important;padding:7px 14px!important;flex:0 0 auto!important;
+}
+@media(max-width:700px){
+  .board-mailbox{flex-direction:column;height:auto;max-height:70vh}
+  .board-mailbox__list{flex:0 0 auto;max-height:34vh;border-right:0;border-bottom:1px dashed #a98a6366}
+  .board-mailbox__detail{flex:1 1 auto}
+}
+
+/* ===== 邮箱：左侧信件列表 + 右侧详情 ===== */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-card:has(.board-mailbox){
+  width:min(88%,940px);max-width:940px;padding:3.5% 4% 4.5%;
+}
+.board-mailbox{
+  display:flex;height:min(50vh,360px);min-height:250px;margin-top:6px;
+  border:1px solid #a98a6366;border-radius:6px;overflow:hidden;text-align:left;
+  background:#fff3d955;
+}
+.board-mailbox__list{
+  flex:0 0 42%;overflow-y:auto;border-right:1px dashed #a98a6366;
+  background:#e8d5ae55;scrollbar-width:thin;
+}
+.board-mail-row{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:9px 10px;border:0;border-bottom:1px dashed #a98a6355;
+  background:transparent;cursor:pointer;color:var(--paper-ink);
+}
+.board-mail-row.is-active{background:#fff2d2cc;box-shadow:inset 3px 0 0 #7a4b2e}
+.board-mail-row__icon{
+  flex:0 0 24px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:#8c5a35;
+}
+.board-mail-row.is-read .board-mail-row__icon{opacity:.5}
+.board-mail-row__main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.board-mail-row__main strong{
+  font:700 clamp(11px,.9vw,14px)/1.3 var(--paper-serif);color:#5a3a1e;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.board-mail-row__main time{font:400 clamp(9px,.72vw,11px)/1 var(--paper-serif);color:#8d7355}
+.board-mail-row__mark{
+  flex:0 0 auto;font:600 clamp(9px,.72vw,11px)/1 var(--paper-serif);font-style:normal;
+  color:#8c5a35;border:1px solid #a98a6366;border-radius:3px;padding:2px 4px;
+}
+.board-mail-row.is-read .board-mail-row__mark{color:#9c8a72;border-color:#a98a6344}
+.board-mailbox__tools{padding:10px;display:flex;justify-content:center}
+.board-mailbox__detail{
+  flex:1 1 auto;min-width:0;padding:14px 18px;overflow-y:auto;scrollbar-width:thin;
+  display:flex;flex-direction:column;
+}
+.board-mail-detail__head{
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #a98a6355;
+}
+.board-mail-detail__head h4{
+  margin:0;font:700 clamp(14px,1.15vw,19px)/1.4 var(--paper-serif);color:#6b3f1e;
+}
+.board-mail-detail__head span{flex:0 0 auto;font:400 clamp(9px,.75vw,12px)/1 var(--paper-serif);color:#8c5a35}
+.board-mail-detail__to{margin:0 0 8px;font:700 clamp(11px,.9vw,14px)/1.5 var(--paper-serif);color:#5a3a1e}
+.board-mail-detail__text{
+  margin:0 0 14px;font:400 clamp(11px,.92vw,14px)/1.9 var(--paper-serif);
+  color:var(--paper-ink);white-space:pre-line;overflow-wrap:anywhere;flex:1 1 auto;
+}
+.board-mail-detail__rewards{display:flex;gap:14px;margin:6px 0 14px}
+.board-mail-reward{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px}
+.board-mail-reward b{font-size:24px;line-height:1}
+.board-mail-reward small{font:400 clamp(9px,.72vw,11px)/1 var(--paper-serif);color:#8d7355}
+.board-mailbox__detail-foot{display:flex;justify-content:flex-end}
+.board-mailbox__detail--empty{align-items:center;justify-content:center;color:#9c8a72}
+/* 覆盖全局按钮样式：列表行不要边框背景，底部按钮不要撑大 */
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mail-row{
+  padding:9px 10px!important;width:100%!important;
+  border:0!important;border-bottom:1px dashed #a98a6355!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mail-row.is-active{
+  background:#fff2d2cc!important;box-shadow:inset 3px 0 0 #7a4b2e!important;
+}
+html[data-ui-theme][data-ui-version=studio] .app-shell.studio-ui .board-scene .board-mailbox :is(.board-btn,button){
+  white-space:nowrap!important;padding:7px 14px!important;flex:0 0 auto!important;
+}
+@media(max-width:700px){
+  .board-mailbox{flex-direction:column;height:auto;max-height:70vh}
+  .board-mailbox__list{flex:0 0 auto;max-height:34vh;border-right:0;border-bottom:1px dashed #a98a6366}
+  .board-mailbox__detail{flex:1 1 auto}
+}

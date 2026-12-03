@@ -184,6 +184,173 @@
       </section>
     </div>
 
+    <!-- 留言板：原图直出，不叠加纸片；每张纸片是透明热区，点击后弹出羊皮纸卡片 -->
+    <div v-else-if="isStudio" class="board-scene">
+      <div class="board-stage">
+        <!-- 右上角小牌：透明热区，点开写邮件给项目团队（文字用底图自带的） -->
+        <button
+          ref="newNoteButton"
+          class="board-hot board-write"
+          type="button"
+          aria-label="写邮件给项目团队"
+          :aria-expanded="writing"
+          @click="openNote"
+        ></button>
+
+        <!-- 城堡照片：透明热区，点开上传照片 -->
+        <button class="board-hot board-castle" type="button" aria-label="城堡照片，点击贴照片" @click="pickPhoto"></button>
+        <input ref="photoInput" type="file" accept="image/*" class="board-file" @change="onPhotoChange" />
+
+        <!-- 蜡封信封：透明热区，点开看收件箱（历史信件） -->
+        <button class="board-hot board-envelope" type="button" aria-label="查看收件箱" @click="activeCard='mail'"></button>
+
+        <!-- 中央大羊皮纸：透明热区，点开写给自己的提醒 -->
+        <button class="board-hot board-main" type="button" aria-label="我的提醒" @click="activeCard='note'"></button>
+
+        <!-- 横线便签：透明热区，点开看提醒分类 -->
+        <button class="board-hot board-lines" type="button" aria-label="提醒分类" @click="activeCard='category'"></button>
+
+        <!-- 花枝便签：透明热区，点开看今日寄语 -->
+        <button class="board-hot board-flower" type="button" aria-label="今日寄语" @click="activeCard='wish'"></button>
+
+        <!-- 月桂便签：透明热区，点开看徽章 -->
+        <button class="board-hot board-laurel" type="button" aria-label="我的徽章" @click="activeCard='badge'"></button>
+
+        <!-- 点击后浮出的羊皮纸卡片：盖在整块画面的中央，固定位置，不随纸片走 -->
+        <div v-if="activeCard" class="board-overlay" @click.self="closeCard">
+          <div class="board-card" role="dialog" aria-modal="true">
+            <button class="board-card__close" type="button" aria-label="关闭" @click="closeCard">×</button>
+
+            <!-- 信封 = 收件箱：左侧信件列表 + 右侧详情 -->
+            <template v-if="activeCard==='mail'">
+              <small class="board-card__kicker">收件箱</small>
+              <h3 class="board-card__title">收到的信</h3>
+              <div class="board-mailbox">
+                <div class="board-mailbox__list">
+                  <button
+                    v-for="(mail,i) in systemMails" :key="i"
+                    type="button" class="board-mail-row"
+                    :class="{'is-active':openMail===i,'is-read':mail.read}"
+                    @click="readMail(i)"
+                  >
+                    <span class="board-mail-row__icon">✉</span>
+                    <span class="board-mail-row__main">
+                      <strong>{{ mail.title }}</strong>
+                      <time>{{ mail.date }}</time>
+                    </span>
+                    <em class="board-mail-row__mark">{{ mail.read?'已读':'未读' }}</em>
+                  </button>
+                  <div class="board-mailbox__tools">
+                    <button type="button" class="board-btn" @click="markAllRead">全部标为已读</button>
+                  </div>
+                </div>
+                <div class="board-mailbox__detail" v-if="currentMail">
+                  <header class="board-mail-detail__head">
+                    <h4>{{ currentMail.title }}</h4>
+                    <span>有效期：{{ currentMail.validity }}</span>
+                  </header>
+                  <p class="board-mail-detail__to">尊敬的学员：</p>
+                  <p class="board-mail-detail__text">{{ currentMail.text }}</p>
+                  <div class="board-mail-detail__rewards" v-if="currentMail.rewards && currentMail.rewards.length">
+                    <span v-for="(rw,j) in currentMail.rewards" :key="j" class="board-mail-reward">
+                      <b>{{ rw.icon }}</b><small>{{ rw.label }}</small>
+                    </span>
+                  </div>
+                  <div class="board-mailbox__detail-foot">
+                    <button type="button" class="board-btn board-btn--primary" @click="claimMail">{{ currentMail.claimed?'已收取':'收取' }}</button>
+                  </div>
+                </div>
+                <div class="board-mailbox__detail board-mailbox__detail--empty" v-else>
+                  <p>从左边选一封信查看</p>
+                </div>
+              </div>
+            </template>
+
+            <template v-else-if="activeCard==='badge'">
+              <small class="board-card__kicker">我的徽章</small>
+              <h3 class="board-card__title">{{ earnedBadgeCount }} 枚</h3>
+              <p class="board-card__text">{{ profile.level_label || 'Lv.1 微格学员' }}</p>
+              <div class="board-badge-grid">
+                <span v-for="b in badges.slice(0,8)" :key="b.id||b.code" class="board-badge-chip" :class="{'is-earned':b.earned}">{{ b.name||b.title||'徽章' }}</span>
+              </div>
+              <button class="board-btn board-btn--primary" type="button" @click="goBadgeWall">去徽章墙看看 →</button>
+            </template>
+
+            <template v-else-if="activeCard==='wish'">
+              <small class="board-card__kicker">今日寄语</small>
+              <h3 class="board-card__title">{{ dailyWish }}</h3>
+            </template>
+
+            <template v-else-if="activeCard==='category'">
+              <small class="board-card__kicker">提醒分类</small>
+              <ul class="board-card__list">
+                <li v-for="t in reminderCategories" :key="t"><span>{{ t }}</span><b>{{ reminderCount(t) }}</b></li>
+              </ul>
+              <p class="board-card__text">共 {{ reminders.length }} 条提醒</p>
+            </template>
+
+            <!-- 中央大纸 = 给自己的提醒 -->
+            <template v-else-if="activeCard==='note'">
+              <small class="board-card__kicker">写给自己的</small>
+              <h3 class="board-card__title">下次要做的事</h3>
+              <div class="board-card__body">
+                <article v-for="r in reminders" :key="r.id" class="board-reminder">
+                  <button type="button" class="board-reminder__check" :class="{'is-done':r.done}" @click="toggleReminder(r.id)" :aria-label="r.done?'标记未完成':'标记完成'">{{ r.done?'✓':'' }}</button>
+                  <div class="board-reminder__body" :class="{'is-done':r.done}">
+                    <p>{{ r.text }}</p>
+                    <small>{{ r.category }} · {{ r.date }}</small>
+                  </div>
+                  <button type="button" class="board-reminder__del" @click="removeReminder(r.id)" aria-label="删除提醒">×</button>
+                </article>
+                <p v-if="!reminders.length" class="board-empty">还没写下提醒。想到什么，就贴在下面吧。</p>
+              </div>
+              <form class="board-reminder-add" @submit.prevent="addReminder">
+                <input v-model="newReminder" aria-label="新的提醒" placeholder="下次要做什么？" maxlength="200" />
+                <select v-model="newReminderCategory" aria-label="提醒分类"><option v-for="t in reminderCategories" :key="t">{{ t }}</option></select>
+                <button class="board-btn board-btn--primary" type="submit">贴上</button>
+              </form>
+            </template>
+
+            <!-- 右上角小牌 = 写邮件给项目团队 -->
+            <template v-else-if="activeCard==='write'">
+              <small class="board-card__kicker">收件箱</small>
+              <h3 class="board-card__title">写邮件给项目团队</h3>
+              <form class="board-card__form" @submit.prevent="submitMessage">
+                <label class="board-field"><span>主题</span>
+                  <select v-model="message.topic" aria-label="邮件主题"><option v-for="topic in topics" :key="topic">{{ topic }}</option></select>
+                </label>
+                <label class="board-field board-field--body"><span>正文</span>
+                  <textarea ref="noteBody" v-model="message.body" maxlength="4000" aria-label="邮件正文" rows="5" placeholder="写清发生了什么、哪一次训练或哪份评课。" required></textarea>
+                </label>
+                <label class="board-field"><span>落款</span>
+                  <input v-model="message.name" aria-label="落款" placeholder="匿名" />
+                </label>
+                <p v-if="messageOk" class="board-status" role="status">邮件已发送。</p>
+                <p v-if="messageError" class="board-alert" role="alert">{{ messageError }}</p>
+                <footer>
+                  <button class="board-btn" type="button" @click="closeCard">收起</button>
+                  <button class="board-btn board-btn--primary" type="submit" :disabled="messageSaving">{{ messageSaving ? '发送中…' : '发邮件' }}</button>
+                </footer>
+              </form>
+            </template>
+
+            <template v-else-if="activeCard==='photo'">
+              <small class="board-card__kicker">城堡照片</small>
+              <h3 class="board-card__title">贴一张照片</h3>
+              <div class="board-card__body">
+                <img v-if="boardPhoto" class="board-card__photo" :src="boardPhoto" alt="我贴上的照片" />
+                <p v-else class="board-card__text">还没有照片，点下面按钮选一张。</p>
+              </div>
+              <footer>
+                <button class="board-btn" type="button" @click="clearPhoto">移除</button>
+                <button class="board-btn board-btn--primary" type="button" @click="pickPhoto">选照片</button>
+              </footer>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 联系我们 -->
     <div v-else class="contact-stack">
 
@@ -201,21 +368,6 @@
       </section>
 
 
-      <section v-if="isStudio" class="pinned-board" aria-label="我的留言板">
-        <header><h1>留言板</h1><button ref="newNoteButton" type="button" :aria-expanded="writing" @click="openNote">＋ 写留言</button></header>
-        <p v-if="notesError" role="alert">{{ notesError }} <button @click="readNotes">重试</button></p>
-        <p v-if="messageOk" class="board-status" role="status">邮件已发送，留言已贴上。</p>
-        <div class="board-notes">
-          <form v-if="writing" class="pinned-paper note-editor" @submit.prevent="submitMessage">
-            <select v-model="message.topic" aria-label="留言主题"><option v-for="topic in topics" :key="topic">{{ topic }}</option></select>
-            <textarea ref="noteBody" v-model="message.body" maxlength="4000" aria-label="留言内容" rows="4" placeholder="写给项目团队的邮件…" required></textarea>
-            <label>落款 <input v-model="message.name" aria-label="落款" placeholder="匿名"></label>
-            <footer><button type="button" :disabled="messageSaving" @click="closeNote">收起</button><button type="submit" :disabled="messageSaving">{{ messageSaving ? '发送中…' : '发邮件并贴上' }}</button></footer>
-            <p v-if="messageError" role="alert">{{ messageError }}</p>
-          </form>
-          <article v-for="note in notes" :key="note.id" class="pinned-paper"><small>{{ note.topic }}</small><p>{{ note.text }}</p><footer>{{ note.author }} · {{ note.date }}</footer></article>
-        </div>
-      </section>
       <section v-else class="contact-card contact-form">
         <h3>留言板</h3>
         <p class="dock-hint">留言会发送至项目邮箱，并保存到你的训练日志。</p>
@@ -295,15 +447,106 @@ let pendingMail
 const topics = ['训练故障','评课异议','课程资源','其他']
 const writing = ref(false), notes = ref([]), notesError = ref('')
 const noteBody = ref(null), newNoteButton = ref(null)
+// ==== 留言板场景：原图直出 + 透明热区 + 点击浮出卡片 ====
+const activeCard = ref('')
+function closeCard() {
+  activeCard.value = ''
+  nextTick(() => newNoteButton.value?.focus())
+}
 function openNote() {
   writing.value = true
   messageOk.value = false
+  activeCard.value = 'write'
   nextTick(() => noteBody.value?.focus())
 }
 function closeNote() {
   writing.value = false
-  nextTick(() => newNoteButton.value?.focus())
+  activeCard.value = ''
 }
+
+const photoInput = ref(null)
+const boardPhoto = ref(localStorage.getItem('link_board_photo') || '')
+function pickPhoto() { activeCard.value = 'photo'; nextTick(() => photoInput.value?.click()) }
+function onPhotoChange(event) {
+  const file = event.target?.files?.[0]
+  if (!file) return
+  if (!file.type.startsWith('image/')) return
+  if (file.size > 2 * 1024 * 1024) { messageError.value = '图片请小于 2MB。'; return }
+  const reader = new FileReader()
+  reader.onload = () => {
+    boardPhoto.value = String(reader.result || '')
+    try { localStorage.setItem('link_board_photo', boardPhoto.value) } catch {}
+  }
+  reader.readAsDataURL(file)
+  event.target.value = ''
+}
+function clearPhoto() {
+  boardPhoto.value = ''
+  try { localStorage.removeItem('link_board_photo') } catch {}
+}
+// 收件箱：历史信件（左侧列表 + 右侧详情）
+const systemMails = ref([
+  { tag: '会员中心', title: '会员有效期提醒', date: '2026-12-01', validity: '29天23小时', read: false, claimed: false,
+    text: '你的会员权益将在 7 天后到期。续费后可继续使用全部训练与评课功能，并保留你的学习记录与徽章。\n\n—— 会员中心',
+    rewards: [] },
+  { tag: '账户通知', title: '本月学习报告已生成', date: '2026-11-28', validity: '长期有效', read: true, claimed: true,
+    text: '本月你完成了 6 次微格训练，平均评分 86 分，比上月提升 4 分。继续保持，就能解锁更多徽章。\n\n—— 教学团队',
+    rewards: [] },
+  { tag: '徽章墙', title: '解锁新徽章「阅读达人」', date: '2026-11-25', validity: '长期有效', read: true, claimed: false,
+    text: '恭喜达成「阅读达人」，已点亮到你的徽章墙。前往徽章墙可以查看你已收集的全部徽章。\n\n—— 徽章墙',
+    rewards: [{ icon: '🏅', label: '阅读达人' }] },
+  { tag: '教学团队', title: '欢迎加入微格训练', date: '2026-11-20', validity: '长期有效', read: true, claimed: true,
+    text: '欢迎！这里记录了你的每一次训练与评课，随时可以回来看看。遇到任何问题，都欢迎给项目团队写信。\n\n—— 教学团队',
+    rewards: [] },
+])
+const openMail = ref(0)
+const currentMail = computed(() => systemMails.value[openMail.value] || null)
+function readMail(i) { openMail.value = i; systemMails.value[i].read = true }
+function markAllRead() { systemMails.value.forEach(m => { m.read = true }) }
+function claimMail() {
+  const m = currentMail.value
+  if (m && !m.claimed) { m.claimed = true; m.read = true }
+}
+function goBadgeWall() { activeCard.value = ''; router.push('/profile/badges') }
+
+// 中央大纸：写给自己的提醒（存在浏览器本地）
+const REMINDER_KEY = 'link_my_reminders'
+function loadReminders() {
+  try { return JSON.parse(localStorage.getItem(REMINDER_KEY) || '[]') } catch { return [] }
+}
+const reminders = ref(loadReminders())
+function saveReminders() {
+  try { localStorage.setItem(REMINDER_KEY, JSON.stringify(reminders.value)) } catch {}
+}
+const reminderCategories = ['待办','学习','生活','其他']
+const newReminder = ref('')
+const newReminderCategory = ref('待办')
+function addReminder() {
+  const text = newReminder.value.trim()
+  if (!text) return
+  reminders.value.unshift({
+    id: Date.now(), text,
+    category: newReminderCategory.value,
+    date: new Date().toLocaleDateString('zh-CN', { month:'2-digit', day:'2-digit' }),
+    done: false,
+  })
+  newReminder.value = ''
+  saveReminders()
+}
+function toggleReminder(id) {
+  const r = reminders.value.find(x => x.id === id)
+  if (r) { r.done = !r.done; saveReminders() }
+}
+function removeReminder(id) {
+  reminders.value = reminders.value.filter(x => x.id !== id)
+  saveReminders()
+}
+function reminderCount(cat) { return reminders.value.filter(r => r.category === cat).length }
+const dailyWish = computed(() => {
+  const wishes = ['慢慢来，比较快。', '每一次练习，都算数。', '先临课，再上课。', '把认真练成习惯。', '今天也要好好上课。']
+  const day = new Date().getDate()
+  return wishes[day % wishes.length]
+})
 async function readNotes() {
   notesError.value = ''
   try {
