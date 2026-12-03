@@ -63,7 +63,15 @@ const router = createRouter({
         { path: 'knowledge', component: RagKnowledgeView, meta: { crumb: '知识库  /  检索与语料' } },
         { path: 'profile', component: ProfileView, meta: { crumb: '个人中心' } },
         { path: 'membership', component: MembershipView, meta: { crumb: '会员中心' } },
-        { path: 'profile/badges', component: BadgeWallView, meta: { crumb: '个人中心  /  徽章墙' } },
+        {
+          path: 'profile/badges', component: BadgeWallView, meta: { crumb: '个人中心  /  勋章墙' },
+          async beforeEnter() {
+            const cabinet = new Image()
+            cabinet.src = '/assets/badges/velvet-cabinet.webp'
+            // Keep the outgoing scene visible until the new backdrop can be painted.
+            await cabinet.decode().catch(() => {})
+          },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

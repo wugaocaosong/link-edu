@@ -89,6 +89,35 @@ class AiReviewRouteTests(unittest.TestCase):
         db.session.commit()
         self.client = self.app.test_client()
 
+    def test_custom_avatar_round_trip_and_invalid_replacement(self):
+        from io import BytesIO
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from PIL import Image
+        data = BytesIO()
+        Image.new('RGB', (320, 180), '#742a61').save(data, 'PNG')
+        with TemporaryDirectory() as folder, patch.object(self.app, 'instance_path', folder):
+            url = '/api/profile/avatar'
+            self.assertEqual(self.client.get(url).status_code, 401)
+            headers = self._auth_headers()
+            saved = self.client.post(url, headers=headers, data=data.getvalue(), content_type='image/png')
+            self.assertEqual(saved.status_code, 200)
+            self.assertEqual(self.client.post(url, headers=headers, data=b'invalid').status_code, 400)
+            self.assertEqual(self.client.get('/api/profile', headers=headers).json['avatar_url'], saved.json['avatar_url'])
+            image = self.client.get(saved.json['avatar_url'], headers=headers)
+            try:
+                self.assertEqual(Image.open(BytesIO(image.data)).size, (256, 256))
+            finally:
+                image.close()
+
+    def test_delete_feedback_keeps_training_session(self):
+        row = AiFeedback.query.filter_by(session_id=self.session.id).one()
+        url = f'/api/feedbacks/{row.id}'
+        self.assertEqual(self.client.delete(url).status_code, 401)
+        self.assertEqual(self.client.delete(url, headers=self._auth_headers()).status_code, 204)
+        self.assertEqual(self.client.get(url, headers=self._auth_headers()).status_code, 404)
+        self.assertIsNotNone(db.session.get(TrainingSession, self.session.id))
+
     def tearDown(self):
         db.session.remove()
         db.drop_all()

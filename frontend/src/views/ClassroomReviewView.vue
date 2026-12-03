@@ -25,7 +25,7 @@ const archiveVideoStarted=ref(false), archiveVideoVisible=ref(false), archiveOpe
 let archiveVideoEndTimer=null;
 let archiveOverlayResizeObserver=null;
 let disposed=false, controller=null, pollTimer=null, requestId=0;
-const stateLabel=state=>({completed:'已评课',running:'评课中',insufficient:'数据不足',failed:'生成失败',idle:'待评课'}[state]||'待评课');
+const stateLabel=state=>({completed:'已评课',running:'评课中',insufficient:'数据不足',failed:'生成失败',deleted:'报告已删除',idle:'待评课'}[state]||'待评课');
 const endedHistory=computed(()=>history.value.filter(item=>item.state==='ended'));
 const archiveReports=computed(()=>history.value
   .filter(item=>item.state==='ended'&&item.report_state==='completed'&&item.report)
@@ -134,6 +134,18 @@ async function regenerate(objection){
   } catch(e){if(!disposed)error.value=e.response?.data?.message||'评课请求未确认，请刷新状态后再决定是否重试。';}
   finally {if(!disposed)busy.value=false;}
 }
+async function deleteReport() {
+  const item = room.value;
+  if (!item?.report || busy.value || !window.confirm(`删除课堂 #${item.session_id}《${item.topic}》的评课报告？课堂记录、录像及已创建的复练任务会保留。`)) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    await api.delete(`/classroom/sessions/${item.session_id}/report`, { params:{version:item.report_version} });
+    if (!disposed) await router.replace('/ai-review');
+  } catch(e) {
+    if (!disposed) error.value = e.response?.data?.message || (e.response?.status===405 ? '当前后端版本尚未加载删除接口。' : '删除未确认，请重新读取报告后再试。');
+  } finally { if (!disposed) busy.value=false; }
+}
 function printReport(){window.print();}
 let printFolds=[];
 function preparePrint(){
@@ -148,8 +160,8 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
 <template>
   <div class="classroom-review-page" :class="{'classroom-review-page--scene-only':archiveSceneOnly,'classroom-review-page--paper':!archiveSceneOnly}">
     <div ref="archiveSceneElement" class="archive-scene" :class="{'archive-scene--full':archiveSceneOnly}" :aria-hidden="archiveSceneOnly?undefined:'true'">
-      <img class="archive-scene-base" :class="{'is-hidden':archivePapersVisible}" :src="archiveSceneOnly?'/assets/archive-cover.png':'/assets/report-paper-background.png'" alt="" />
-      <img v-if="archiveSceneOnly" class="archive-scene-papers" :class="{'is-visible':archivePapersVisible}" src="/assets/growth-archive-desk.png" alt="" @load="placeArchivePaperOverlay" />
+      <img class="archive-scene-base" :class="{'is-hidden':archivePapersVisible}" :src="archiveSceneOnly?'/assets/archive-cover-scene.webp':'/assets/report-paper-background.png'" alt="" />
+      <img v-if="archiveSceneOnly" class="archive-scene-papers" :class="{'is-visible':archivePapersVisible}" src="/assets/growth-archive-desk-scene.webp" alt="" @load="placeArchivePaperOverlay" />
       <ArchivePlantGlow v-if="archiveSceneOnly" :scene-element="archiveSceneElement" :completed-lessons="endedHistory" :lessons-loaded="!loading&&!historyLoading" />
       <ArchiveCoverBag v-if="archiveSceneOnly && !archiveBagDone" :scene-element="archiveSceneElement" @play-video="playArchiveOpening" />
       <svg v-if="archiveSceneOnly" ref="archivePaperOverlay" class="archive-paper-report-overlay" :class="{'is-visible':archivePapersVisible}" viewBox="0 0 1200 675" preserveAspectRatio="none" role="group" aria-label="白纸上的最近和历史评课报告">
@@ -191,10 +203,11 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
     <template v-if="!archiveSceneOnly">
       <header class="review-masthead">
         <h1 class="sr-only">AI 评课</h1>
+        <button v-if="room?.report" type="button" class="review-button no-print" :disabled="busy || room.report_state==='running'" @click="deleteReport">删除报告</button>
         <router-link v-if="/GMQ/i.test(String(room?.topic||''))" class="review-button" :to="{path:'/ai-review',query:{demo:'gmq'}}">GMQ 试讲报告示例</router-link>
       </header>
       <p v-if="historyError" class="review-inline-alert" role="alert">{{ historyError }}</p>
-      <div v-if="error" class="review-inline-alert" role="alert">{{ error }}<button class="review-button" :disabled="loading || busy" @click="initialize">重新读取</button><router-link to="/">重新登录</router-link></div>
+      <div v-if="error" class="review-inline-alert" role="alert">{{ error }}<button class="review-button" :disabled="loading || busy" @click="initialize">重新读取</button><router-link v-if="error.includes('登录')" to="/">重新登录</router-link></div>
       <section v-if="loading && !room" class="review-empty-state" role="status"><span class="review-loading-line" />正在读取课堂证据…</section>
       <template v-if="room">
         <div class="review-session-meta"><span>课堂 #{{ room.session_id }} · {{ room.topic }}</span><span>{{ formatReportDate(room.created_at) }} · {{ formatReportTime(Number.isFinite(room.elapsed)?room.elapsed*1000:NaN) }}</span></div>

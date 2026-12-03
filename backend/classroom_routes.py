@@ -21,7 +21,7 @@ from classroom_models import Classroom, ClassroomEvent, ClassroomTicket, Practic
 from services import classroom_budget as budget
 from services.classroom_speech import describe, probe_asr, speak
 from services.classroom_runtime import ACTIVE, active_lock, LiveClassroom
-from services.classroom_reports import jobs, request_report
+from services.classroom_reports import jobs, locks as report_lock, request_report
 from services.classroom_readiness import MIN_CLASS_SECONDS, report_readiness
 from services.classroom_behaviors import analyze_behaviors
 from services.classroom_scenarios import scenario_brief
@@ -151,7 +151,7 @@ def serialize(room, include_events=False):
         participant = db.session.get(StudyParticipant, attempt.participant_id)
         data['study_arm'] = participant.arm if participant else None
     phase = ClassroomEvent.query.filter_by(session_id=room.session_id, kind='report_stage').order_by(ClassroomEvent.id.desc()).first()
-    data['report_stage'] = room.report_state if room.report_state in ('completed','failed','insufficient') else phase.payload.get('stage') if phase else room.report_state
+    data['report_stage'] = room.report_state if room.report_state in ('completed','failed','insufficient','deleted') else phase.payload.get('stage') if phase else room.report_state
     if include_events:
         data['events'] = [e.to_dict() for e in ClassroomEvent.query.filter_by(session_id=room.session_id).order_by(ClassroomEvent.id).all()]
         data['behavior_analysis'] = analyze_behaviors(data['events'])
@@ -524,6 +524,26 @@ def finish(sid):
         db.session.commit()
     request_report(current_app._get_current_object(), sid)
     return jsonify(serialize(room)), 202
+
+
+@bp.delete('/sessions/<int:sid>/report')
+@jwt_required()
+def delete_report(sid):
+    with report_lock:
+        room = owned(sid)
+        db.session.refresh(room, with_for_update=True)
+        if room.report_state == 'running' or sid in jobs:
+            return jsonify(message='正在生成报告，请稍后再删除'), 409
+        if room.report is None:
+            return '', 204
+        version = request.args.get('version')
+        if version is not None and version != str(room.report_version):
+            return jsonify(message='报告已更新，请刷新后再删除'), 409
+        room.report = None
+        room.report_state = 'deleted'
+        room.report_error = None
+        db.session.commit()
+    return '', 204
 
 
 @bp.post('/sessions/<int:sid>/report')

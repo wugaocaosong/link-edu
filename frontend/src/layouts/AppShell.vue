@@ -1,5 +1,5 @@
 <template>
-  <main v-ambient-ui="!isAcademy && !isStudio" class="dashboard app-shell" :class="{ immersive: immersive, 'sidebar-folded': sidebarFolded, 'protected-shell': protectedShell, 'studio-ui': isStudio, 'membership-shell': route.path === '/membership', 'badge-wall-shell': route.path === '/profile/badges', 'desk-fullscreen': isStudio && (['/courses','/dashboard','/growth'].includes(route.path) || archiveCoverPage) }">
+  <main v-ambient-ui="!isAcademy && !isStudio" class="dashboard app-shell" :class="{ immersive: immersive, 'sidebar-folded': sidebarFolded, 'protected-shell': protectedShell, 'studio-ui': isStudio, 'account-shell': accountPage, 'desk-fullscreen': isStudio && (['/courses','/dashboard','/growth'].includes(route.path) || archiveCoverPage) }">
     <a class="skip-content" href="#workspace-content">跳到页面内容</a>
     <AmbientVideo
       v-if="!immersive && !protectedShell && !isAcademy && !isStudio"
@@ -19,6 +19,7 @@
           :key="item.to"
           :to="item.to"
           class="nav-link"
+          @pointerenter="warmPage(item.to)" @focus="warmPage(item.to)" @click.capture="sidebarTravel=true"
           :class="{ active: isActive(item.to) }"
           :aria-current="isActive(item.to) ? 'page' : undefined"
         ><svg class="academy-nav-icon shell-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="item.icon" /></svg><span>{{ item.label }}</span></router-link>
@@ -33,11 +34,12 @@
     <section class="workspace" :class="{ 'workspace--immersive': immersive }">
       <button class="fold-nav" type="button" aria-controls="primary-sidebar" :aria-expanded="!sidebarFolded" :aria-label="sidebarFolded ? '展开导航' : '收起导航'" @click="sidebarFolded = !sidebarFolded">{{ sidebarFolded ? '☰' : '‹' }}</button>
       <header v-if="!immersive" class="topbar">
+        <div id="workspace-tools" class="shell-tools">
         <select class="mobile-page-nav" aria-label="切换页面" :value="route.path" @change="router.push($event.target.value)">
           <option v-if="!nav.some(item => item.to === route.path)" :value="route.path" disabled>{{ crumb }}</option>
           <option v-for="item in nav" :key="item.to" :value="item.to">{{ item.label }}</option>
         </select>
-        <form v-if="route.path !== '/membership' && (route.path !== '/courses' || !isStudio)" class="cir-search" role="search" @submit.prevent="goSearch">
+        <form class="cir-search" role="search" @submit.prevent="goSearch">
           <svg class="cir-search__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/>
             <path d="M16.2 16.2L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -51,19 +53,22 @@
           />
           <kbd class="cir-search__kbd">Enter</kbd>
         </form>
-        <template v-if="route.path === '/resources'">
-          <ThemeSwitcher />
-          <UiVersionSwitcher />
-        </template>
-        <div v-else ref="appearance" class="shell-appearance" :class="{ 'is-open': appearanceOpen }" @click.stop @keydown.esc.stop.prevent="closeAppearance">
+        <div ref="appearance" class="shell-appearance" :class="{ 'is-open': appearanceOpen }" @click.stop @keydown.esc.stop.prevent="closeAppearance">
           <button
             class="appearance-trigger"
             type="button"
-            aria-controls="appearance-panel"
+            aria-label="外观" title="外观" aria-controls="appearance-panel"
             :aria-expanded="appearanceOpen"
             @click="appearanceOpen = !appearanceOpen"
-          ><span aria-hidden="true">◐</span> 外观</button>
-          <div v-if="appearanceOpen" id="appearance-panel" class="appearance-panel"><strong>界面外观</strong><ThemeSwitcher /><UiVersionSwitcher /></div>
+          ><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg></button>
+          <div v-if="appearanceOpen" id="appearance-panel" class="appearance-panel"><fieldset v-for="group in appearanceGroups" :key="group.label">
+              <legend>{{ group.label }}</legend>
+              <button v-for="option in group.options" :key="option.id" type="button" :aria-pressed="option.id === group.current" @click="applyAppearance(group,option.id)">
+                <i :class="['appearance-dot', option.id]" aria-hidden="true"></i>{{ option.name }}<b v-if="option.id === group.current" aria-hidden="true">✓</b>
+              </button>
+            </fieldset>
+            <span v-if="appearanceError" role="alert">{{ appearanceError }}</span>
+            <button class="music-shortcut" @click="closeAppearance();musicPanel=true">♫　背景音乐</button></div>
         </div>
         <div class="profile" @keydown.esc.stop.prevent="closeProfile" @focusout="leaveProfile">
           <button
@@ -75,24 +80,24 @@
             :aria-expanded="menuOpen"
             @click.stop="menuOpen = !menuOpen"
           >
-            <b>{{ profileInitial }}</b>
+            <UserPortrait :url="auth.user?.avatar_url" :initial="profileInitial"/>
             <span>{{ displayName }} · {{ roleLabel }}</span>
             <em :class="{ open: menuOpen }">▾</em>
           </button>
           <div v-if="menuOpen" id="profile-menu" class="profile-menu" @click.stop>
             <button type="button" @click="goProfile('archive')">个人中心</button>
-            <button type="button" @click="menuOpen = false; router.push('/membership')">会员中心</button>
             <button type="button" @click="goProfile('settings')">设置</button>
             <button type="button" @click="goProfile('contact')">留言板</button>
             <button type="button" @click="menuOpen = false; productsOpen = true">谱联产品</button>
             <button class="mobile-logout" type="button" @click="logout">退出登录</button>
           </div>
         </div>
+        </div>
       </header>
 
       <div id="workspace-content" class="page-frame" tabindex="-1" :aria-label="pageTitle">
         <router-view v-slot="{ Component }">
-          <transition name="scene-pan" :css="usePageAnimation()">
+          <transition :name="sidebarTravel ? 'nav-reveal' : accountPage ? 'account-fade' : 'scene-pan'" @after-enter="sidebarTravel=false" :css="usePageAnimation()">
             <div class="page-slot" :key="route.path === '/classroom' ? route.path : route.fullPath">
               <component :is="Component" />
             </div>
@@ -102,6 +107,7 @@
       </div>
     </section>
 
+    <MusicPanel />
     <HelpChat v-if="!(route.path==='/classroom' && route.query.study)" />
     <NModal v-model:show="productsOpen" preset="card" class="studio-glass products-glass" title="谱联产品" :style="{width:'min(480px, calc(100vw - 32px))', maxHeight:'85dvh', overflowY:'auto'}">
       <ProductLinks current="link" />
@@ -122,25 +128,46 @@ import HelpChat from '../components/HelpChat.vue'
 import OnboardingTour from '../components/OnboardingTour.vue'
 import Aurora from '../components/fx/Aurora.vue'
 import AmbientVideo from '../components/fx/AmbientVideo.vue'
-import ThemeSwitcher from '../components/ThemeSwitcher.vue'
-import UiVersionSwitcher from '../components/UiVersionSwitcher.vue'
-import { useUiVersion } from '../utils/uiVersion.js'
-import { useUiTheme } from '../utils/uiTheme.js'
+import UserPortrait from '../components/UserPortrait.vue'
+import MusicPanel from '../components/MusicPanel.vue'
+import { mountMusic, musicPanel } from '../services/studioMusic.js'
+import { UI_VERSIONS, useUiVersion } from '../utils/uiVersion.js'
+import { UI_THEMES, useUiTheme } from '../utils/uiTheme.js'
 import { ambientUi as vAmbientUi } from '../utils/ambientUi.js'
 import { useAuthStore } from '../stores/auth'
 import { buildSearchLocation } from '../utils/navigation'
 import { classroomHelpKey } from '../utils/classroomHelpContext.js'
 
 const route = useRoute()
-const { isStudio } = useUiVersion()
-const { isAcademy } = useUiTheme()
+const { isStudio, version, setVersion } = useUiVersion()
+const { isAcademy, theme, setTheme } = useUiTheme()
+const appearanceError = ref('')
+const appearanceGroups = computed(() => [
+  { label:'配色', options:UI_THEMES, current:theme.value, apply:setTheme },
+  { label:'界面', options:UI_VERSIONS, current:version.value, apply:setVersion },
+])
+function applyAppearance(group, id) {
+  try { group.apply(id); appearanceError.value='' }
+  catch { appearanceError.value='设置未保存，请检查浏览器存储权限。' }
+}
+let stopMusic
 const router = useRouter()
+const sidebarTravel=ref(false)
+const warmed=new Map()
+function warmPage(to) {
+  const record=router.resolve(to).matched.at(-1)
+  const loader=record?.components?.default
+  if(typeof loader!=='function' || warmed.has(to)) return
+  warmed.set(to,loader().catch(()=>warmed.delete(to)))
+}
+const accountPage = computed(() => ['/profile', '/profile/badges', '/membership'].includes(route.path))
 function usePageAnimation() {
   return !document.startViewTransition || !document.documentElement.dataset.deskTravel
 }
 const auth = useAuthStore()
 provide(classroomHelpKey, shallowRef(null))
 const search = ref('')
+provide('deskSearch', search)
 const sidebarFolded = ref(false)
 const menuOpen = ref(false)
 const appearance = ref(null)
@@ -149,7 +176,7 @@ const profileTrigger = ref(null)
 
 const nav = [
   ...(import.meta.env.VITE_ADAPTIVE_ENABLED === 'true' ? [{ label: '自适应学习', to: '/adaptive', icon: 'M4 19V5h16v14H4zm4-9h8M8 14h5' }] : []),
-  { label: '工作台', to: '/dashboard', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
+  { label: '标签墙', to: '/dashboard', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
   { label: '办公桌', to: '/courses', icon: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1zm0 0v15' },
   { label: '演绎厅', to: '/classroom', icon: 'M3 3h18v15H3zM10 7l5 3.5-5 3.5zM8 21h8m-4-3v3' },
   { label: '档案袋', to: '/ai-review', icon: 'M4 3v17h17M9 15V9m5 6V5m5 10v-5' },
@@ -217,11 +244,13 @@ watch(() => route.query.q, (value) => {
 }, { immediate: true })
 
 onMounted(() => {
+  stopMusic = mountMusic()
   auth.hydrate()
   window.addEventListener('click', closeMenu)
 })
 
 onUnmounted(() => {
+  stopMusic?.()
   window.removeEventListener('click', closeMenu)
 })
 </script>
@@ -262,6 +291,11 @@ html[data-ui-theme] .app-shell.studio-ui:has(.hall-entry) :is(.page-frame,.page-
   border-radius: 0;
 }
  .page-frame {position:relative;}
+.page-frame .account-fade-leave-active {position:absolute;inset:0;pointer-events:none;animation:account-hold .22s both;}
+.page-frame .account-fade-enter-active {position:relative;z-index:1;animation:account-reveal .22s ease-out both;}
+@keyframes account-hold {from,to {opacity:1;}}
+@keyframes account-reveal {from {opacity:0;} to {opacity:1;}}
+@media(prefers-reduced-motion:reduce){.page-frame :is(.account-fade-enter-active,.account-fade-leave-active){animation:none;}}
 .page-frame .scene-pan-leave-active {position:absolute;inset:0;pointer-events:none;animation:desk-lower .7s ease-in-out both;}
 .page-frame .scene-pan-enter-active {animation:tablet-rise .7s ease-in-out both;}
 html[data-desk-travel] {--travel-x:0%;--travel-y:17%;}
@@ -269,12 +303,6 @@ html[data-desk-travel=up] {--travel-y:-17%;}
 html[data-desk-travel=left] {--travel-x:-17%;--travel-y:0%;}
 html[data-desk-travel=right] {--travel-x:17%;--travel-y:0%;}
 html[data-desk-travel] .page-frame {view-transition-name:studio-scene;}
-@media (min-width: 901px) {
- html[data-ui-theme] .app-shell.membership-shell .workspace { position:relative; padding:0!important; }
- html[data-ui-theme] .app-shell.membership-shell :is(.page-frame,.page-slot) { height:100%!important; padding:0; border-radius:0; }
- html[data-ui-theme] .app-shell.membership-shell .topbar { position:absolute; inset:12px 16px auto auto; z-index:8; width:auto; margin:0; background:transparent!important; }
- html[data-ui-theme] .app-shell.membership-shell .topbar :is(.page-crumb,.mobile-page-nav) { display:none; }
-}
 ::view-transition-old(studio-scene) {animation:scene-out .65s ease-in-out both;}
 ::view-transition-new(studio-scene) {animation:scene-in .65s ease-in-out both;}
 html[data-desk-travel] .scene-pan-leave-active {animation:scene-out .65s ease-in-out both;}
@@ -295,4 +323,34 @@ html[data-ui-theme] .app-shell.studio-ui.desk-fullscreen:has(.tag-wall) .workspa
 html[data-ui-theme] .app-shell.studio-ui.desk-fullscreen:has(.tag-wall) .topbar {position:absolute;inset:6px 10px auto auto;width:auto;max-width:100%;padding:0;min-height:0;margin:0;background:transparent;z-index:8}
 .app-shell:has(.tag-wall) .topbar :is(.page-crumb,.cir-search){display:none}
 html[data-ui-theme] .app-shell.studio-ui.desk-fullscreen .page-dashboard:has(.tag-wall) {height:100%!important;padding:0;overflow:hidden}
+
+/* Every workspace places the same control cluster against its upper-right edge. */
+.app-shell .shell-tools {position:fixed;inset:8px 12px auto auto;z-index:12;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);pointer-events:auto;}
+html[data-ui-theme] .app-shell .topbar {z-index:12;}
+html[data-ui-theme] .app-shell .shell-tools .appearance-trigger {width:40px;height:40px;min-width:40px;padding:0;display:grid;place-items:center;}
+html[data-ui-theme] .app-shell .shell-tools :is(.appearance-trigger,.profile-btn,.cir-search) {box-sizing:border-box;border-radius:12px;height:40px;margin:0;border:1px solid var(--workspace-border,#9987aa66);color:var(--workspace-ink,var(--text));background:var(--workspace-surface,var(--panel));}
+html[data-ui-theme] .app-shell .shell-tools .profile-btn b {background:var(--workspace-accent,#ba98cf);color:#30253b;}
+.app-shell .appearance-panel {width:235px;padding:14px;border-radius:16px;box-shadow:0 12px 36px #130f2638;}
+.appearance-panel fieldset {margin:0 0 10px;padding:0;border:0;display:grid;gap:4px;}
+.appearance-panel legend {padding:0 0 4px;font-size:12px;opacity:.75;}
+.appearance-panel button {width:100%;border:1px solid transparent;background:transparent;color:inherit;text-align:left;padding:7px 9px;border-radius:8px;display:flex;align-items:center;gap:8px;cursor:pointer;}
+.appearance-panel button:hover,.appearance-panel button[aria-pressed=true] {background:#a891bc26;}
+.appearance-panel button b {margin-left:auto;}
+.appearance-dot {width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#a480c4 50%,#ffc17d 50%);}
+.appearance-dot.academy {background:linear-gradient(135deg,#3861ae 50%,#cfdef1 50%);}
+.appearance-dot.studio,.appearance-dot.original {border-radius:4px;background:#c39969;}
+.appearance-dot.original {background:#958ca9;}
+@media(min-width:701px){html[data-ui-theme] .app-shell .workspace .topbar .shell-tools .cir-search {display:flex;width:clamp(160px,22vw,300px);}}
+@media(max-width:700px){.app-shell .shell-tools {left:10px;right:10px;justify-content:flex-end;}html[data-ui-theme] .app-shell .shell-tools .cir-search {display:none;}.app-shell .shell-tools .mobile-page-nav {margin-right:auto;}}
+
+/* Keep the account slot independent of each scene's fullscreen treatment. */
+#workspace-tools .profile-btn {width:148px;min-height:40px;height:40px;justify-content:flex-start;gap:7px;padding:0 7px;border:0;border-radius:11px;background:var(--workspace-surface,var(--panel));}
+#workspace-tools .profile-btn > span {display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#workspace-tools .profile-btn > b {width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--workspace-accent,#ba98cf);color:#30253b;}
+#workspace-tools .cir-search {border-radius:11px;background:var(--workspace-surface,var(--panel));}
+@media(max-width:1180px){#workspace-tools .profile-btn {width:56px;}#workspace-tools .profile-btn > span {display:none;}}
+.page-frame .nav-reveal-leave-active {display:none;}
+.page-frame .nav-reveal-enter-active {transition:opacity .15s ease-out;}
+.page-frame .nav-reveal-enter-from {opacity:.7;}
+@media(prefers-reduced-motion:reduce){.page-frame .nav-reveal-enter-active {transition:none;}}
 </style>

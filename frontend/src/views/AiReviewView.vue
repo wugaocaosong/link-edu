@@ -163,6 +163,7 @@
             <div class="review-list-pane">
               <div class="review-list-pane__head">
                 <h3>评课记录</h3>
+                <button type="button" class="ghost-link" :disabled="deleting || generationStatus==='generating'" @click="deleteFeedback">删除当前报告</button>
                 <button type="button" class="ghost-link" @click="clearDateFilter">
                   {{ selectedDateKey ? formatDateKey(selectedDateKey) : '全部' }}
                 </button>
@@ -428,6 +429,7 @@ import VChart from 'vue-echarts'
 import {
   askAiReviewQuestion,
   fetchFeedbacks,
+  removeFeedback,
   generateAiReview,
 } from '../services/dashboard'
 import { getRecording } from '../services/trainingReplayStore'
@@ -460,6 +462,17 @@ const showDemoSetting = ref(loadSettings().showDemoBadge)
 const showDemoBadge = computed(() => showDemoSetting.value && report.value.demo === true)
 function syncDemoBadge() {
   showDemoSetting.value = loadSettings().showDemoBadge
+}
+const deleting = ref(false)
+async function deleteFeedback() {
+  const item = current.value
+  if (!item || deleting.value || !window.confirm(`删除《${item.course_title || '本节训练'}》的评课报告？训练记录和录像会保留。`)) return
+  deleting.value=true
+  try {
+    await removeFeedback(item.id)
+    await router.replace('/ai-review')
+  } catch(e) { loadError.value=e.response?.data?.message || '删除失败，请重试。' }
+  finally { deleting.value=false }
 }
 const aiGenerating = ref(false)
 const aiGenerateError = ref('')

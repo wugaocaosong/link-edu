@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PaperTitle from '../components/PaperTitle.vue'
 import CourseDesk from '../components/CourseDesk.vue'
@@ -10,7 +10,7 @@ import { DESK_SKILLS, courseSkill, deskCourses, preferredCourse } from '../servi
 import { normalizeSearchQuery } from '../utils/navigation'
 const route = useRoute(), router = useRouter()
 const courses = ref([]), selectedId = ref(null), skillId = ref(null), loading = ref(true), courseError = ref('')
-const query = ref(normalizeSearchQuery(route.query.q)), modal = ref(null), directoryFilter = ref('all')
+const query = inject('deskSearch', ref(normalizeSearchQuery(route.query.q))), modal = ref(null), directoryFilter = ref('all')
 const filtered = computed(() => deskCourses(courses.value, query.value))
 const available = computed(() => [...new Set(filtered.value.map(courseSkill).filter(Boolean))])
 const categoryCourses = computed(() => filtered.value.filter(course => courseSkill(course) === skillId.value))
@@ -102,4 +102,5 @@ onMounted(loadCourses)
 .desk-progress {margin:10px 0 14px;gap:6px}
 .desk-sources {font-size:12px;gap:8px 14px;margin-top:14px}
 .course-modal footer button {padding:8px 16px}
+@media(min-width:701px){.desk-page .desk-search{display:none;}}
 </style>

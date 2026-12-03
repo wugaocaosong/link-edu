@@ -1,11 +1,15 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
+from werkzeug.wsgi import get_input_stream
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
-from models import BoardMailReceipt, TrainingJournal, User
+from models import AiFeedback, BoardMailReceipt, TrainingJournal, User
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
+from io import BytesIO
+from pathlib import Path
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.exc import IntegrityError
 from services.board_mail import MailUnavailable, send_board_mail
 from tenancy import tenant_id_for_request
@@ -276,6 +280,17 @@ def feedback_detail(feedback_id):
     return jsonify(item)
 
 
+@content_bp.delete('/feedbacks/<int:feedback_id>')
+@jwt_required()
+def delete_feedback(feedback_id):
+    row = AiFeedback.query.filter_by(id=feedback_id, user_id=int(get_jwt_identity())).with_for_update().first_or_404()
+    if (row.to_dict().get('report') or {}).get('generation_status') == 'generating':
+        return jsonify(message='正在生成报告，请稍后再删除'), 409
+    db.session.delete(row)
+    db.session.commit()
+    return '', 204
+
+
 @content_bp.post('/feedbacks/<int:feedback_id>/ask')
 @jwt_required()
 def ask_feedback_question(feedback_id):
@@ -398,6 +413,56 @@ def send_board_message():
         db.session.rollback()
         return jsonify(message=str(exc)), 503
     return jsonify(item=note.to_dict()), 201
+
+
+@content_bp.get('/profile/avatar')
+@jwt_required()
+def read_avatar():
+    user = current_user()
+    if not user or not user.avatar_url:
+        return '', 404
+    path = Path(current_app.instance_path) / 'avatars' / f'{user.id}.jpg'
+    if not path.is_file():
+        return '', 404
+    response = send_file(path, mimetype='image/jpeg', conditional=True)
+    response.cache_control.private = True
+    response.vary.add('Authorization')
+    return response
+
+
+@content_bp.post('/profile/avatar')
+@jwt_required()
+def upload_avatar():
+    user = current_user()
+    if not user:
+        return jsonify(message='账号不存在'), 404
+    if request.content_length and request.content_length > 5 * 1024 * 1024:
+        return jsonify(message='请选择 5 MB 以内的图片'), 413
+    stream = get_input_stream(request.environ, max_content_length=5 * 1024 * 1024)
+    raw = stream.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        return jsonify(message='请选择 5 MB 以内的图片'), 413
+    try:
+        with Image.open(BytesIO(raw)) as source:
+            if source.format not in ('JPEG', 'PNG', 'WEBP') or source.width * source.height > 20_000_000:
+                raise ValueError()
+            avatar = ImageOps.fit(ImageOps.exif_transpose(source).convert('RGBA'), (256, 256), method=Image.Resampling.LANCZOS)
+            matte = Image.new('RGB', avatar.size, '#f4eadc')
+            matte.paste(avatar, mask=avatar.getchannel('A'))
+    except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
+        return jsonify(message='请上传有效的 JPG、PNG 或 WebP 图片，最多 2000 万像素'), 400
+    directory = Path(current_app.instance_path) / 'avatars'
+    directory.mkdir(parents=True, exist_ok=True)
+    version = uuid4().hex
+    temporary = directory / f'{user.id}-{version}.tmp'
+    try:
+        matte.save(temporary, 'JPEG', quality=89)
+        temporary.replace(directory / f'{user.id}.jpg')
+        user.avatar_url = f'/api/profile/avatar?v={version}'
+        db.session.commit()
+    finally:
+        temporary.unlink(missing_ok=True)
+    return jsonify(avatar_url=user.avatar_url)
 
 
 @content_bp.get('/profile')

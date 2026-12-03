@@ -1215,7 +1215,7 @@ onUnmounted(() => {
   overflow: hidden;
   border: 1px solid #9d7958;
   border-radius: 12px;
-  background: #89634e url('/assets/desk/resource-reference.png') center / 100% 100% no-repeat;
+  background: #89634e url('/assets/desk/resource-reference-scene.webp') center / 100% 100% no-repeat;
   box-shadow: 0 12px 28px #261c2440, inset 0 1px #ffe5bb80;
   isolation: isolate;
 }

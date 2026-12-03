@@ -78,9 +78,8 @@ export function useHelpPosition(fab, panel) {
   function resizePanel(rect, dx, dy) {
     const narrow = window.innerWidth <= 600
     const size = boundHelpSize({ width:rect.width - dx, height:rect.height + dy },
-      viewport(), rect.right, narrow ? 12 : rect.top)
-    if (narrow) size.width = panelSize.value?.width || 390
-    else positions.value.panel = { x:rect.right-size.width, y:rect.top }
+      viewport(), rect.right, 12)
+    if (!narrow) positions.value.panel = { x:rect.right-size.width, y:Math.min(rect.top,window.innerHeight-size.height-12) }
     panelSize.value = size
   }
   function onResizeDown(event) {
@@ -92,7 +91,8 @@ export function useHelpPosition(fab, panel) {
   }
   function onResizeMove(event) {
     if (resizeDrag?.id !== event.pointerId) return
-    resizePanel(resizeDrag.rect, event.clientX-resizeDrag.x, event.clientY-resizeDrag.y)
+    const dy = event.clientY-resizeDrag.y
+    resizePanel(resizeDrag.rect,event.clientX-resizeDrag.x,window.innerWidth<=600 ? -dy : dy)
   }
   function onResizeEnd(event) {
     if (resizeDrag?.id !== event.pointerId) return

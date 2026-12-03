@@ -139,13 +139,7 @@
           <div class="login-card-head">
             <img class="login-card-logo" src="/assets/brand-icon.png" alt="" width="28" height="28" draggable="false" />
             <h1>{{ authMode === 'login' ? '欢迎回来！' : '创建账号' }}</h1>
-            <p class="login-desc">
-              {{
-                authMode === 'login'
-                  ? '继续你的教学练习。'
-                  : '创建你的教学成长档案。'
-              }}
-            </p>
+
           </div>
 
           <div class="roles">

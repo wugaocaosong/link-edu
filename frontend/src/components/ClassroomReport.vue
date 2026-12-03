@@ -102,7 +102,7 @@ const rubricGroups=computed(()=>{
   const domains=view.value.rubric?.domains||[];
   return domains.map(domain=>({...domain,items:(view.value.rubric?.items||[]).filter(item=>item.domain_key===domain.key)}));
 });
-const status=computed(()=>({idle:'待评课',running:'评课进行中',completed:'已完成',failed:'生成失败',insufficient:'证据不足 · 未生成'}[props.room.report_state]||'待评课'));
+const status=computed(()=>({deleted:'报告已删除',idle:'待评课',running:'评课进行中',completed:'已完成',failed:'生成失败',insufficient:'证据不足 · 未生成'}[props.room.report_state]||'待评课'));
 const drawerOpen=ref(false), drawerTitle=ref('课堂证据'), evidence=ref([]), filter=ref('');
 const playbackEvent=ref(null);
 const reportStage=computed(()=>({checking:'整理采集情况',preparing:'整理课堂证据',judging:'AI 评审中',validating:'校验评审结果',completed:'完成',failed:'生成失败'}[props.room.report_stage]||'等待评审状态'));

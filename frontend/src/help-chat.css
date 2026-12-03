@@ -113,14 +113,9 @@
     top:max(12px, calc(50% - 76px)); bottom:auto;
   }
   .help-dock:not(.in-lesson) .help-chat {
-    top:max(12px, calc((100dvh - var(--help-height,560px)) / 2)); bottom:auto;
+    top:max(12px, calc((100dvh - var(--help-height,690px)) / 2)); bottom:auto;
   }
   .help-dock:not(.in-lesson) .assistant-header-character { display:none; }
-  /* 徽章墙：助手默认停在垂直中部会遮住右上便签（含爱心），改到右下角空白处
-     help-dock 挂在 body 下，需用 :has() 匹配页面内的 badge-wall-shell */
-  body:has(.badge-wall-shell) .help-dock:not(.in-lesson) .help-fab.digital-human-fab {
-    top:auto !important; bottom:6px !important; right:6px !important;
-  }
 }
 @media (max-width:600px) {
   .help-dock.assistant-open .digital-human-fab { visibility:hidden; }
@@ -150,8 +145,8 @@
 }
 
 .help-dock .help-chat {
-  width:min(var(--help-width,390px),calc(100vw - 24px));
-  height:min(var(--help-height,560px),calc(100dvh - 24px));
+  width:min(var(--help-width,560px),calc(100vw - 24px));
+  height:min(var(--help-height,690px),calc(100dvh - 24px));
   max-height:calc(100dvh - 24px);
   box-sizing:border-box;
 }
@@ -166,4 +161,13 @@
 @media(max-width:600px) {
   .help-dock .help-chat { width:auto; }
   .help-dock .help-chat__resize { cursor:ns-resize; }
+}
+
+.help-dock #assistant-tools {flex:none;max-height:38%;overflow:auto;overscroll-behavior:contain;}
+.help-dock .help-chat__resize {width:31px;height:31px;}
+
+@media(max-width:600px) {
+  .help-dock #link-help-panel {left:auto!important;right:12px!important;width:min(var(--help-width,560px),calc(100vw - 24px));}
+  .help-dock .help-chat__resize {top:0;bottom:auto;cursor:nwse-resize;}
+  .help-dock .help-chat__bar {padding-left:34px;}
 }

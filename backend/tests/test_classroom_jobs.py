@@ -105,3 +105,26 @@ def test_finish_recovers_already_closed_runtime(app):
         assert wait_for_report(obj.sid).state=='ended'
     finally:
         ACTIVE.pop(obj.sid,None)
+
+def test_delete_only_owned_report_preserves_evidence_and_version(app):
+    obj = live(app)
+    client = app.test_client()
+    url = f'/api/classroom/sessions/{obj.sid}'
+    client.post(url + '/finish', headers=headers(1))
+    room = wait_for_report(obj.sid)
+    version = room.report_version
+    count = ClassroomEvent.query.filter_by(session_id=obj.sid).count()
+    assert client.delete(url + '/report', headers=headers(2)).status_code == 404
+    assert client.delete(url + '/report?version=0', headers=headers(1)).status_code == 409
+    room.report_state = 'running'
+    db.session.commit()
+    assert client.delete(url + '/report', headers=headers(1)).status_code == 409
+    room.report_state = 'completed'
+    db.session.commit()
+    assert client.delete(url + f'/report?version={version}', headers=headers(1)).status_code == 204
+    assert client.delete(url + '/report', headers=headers(1)).status_code == 204
+    detail = client.get(url, headers=headers(1)).json
+    assert detail['report'] is None and detail['report_state'] == 'deleted'
+    assert detail['report_version'] == version and len(detail['events']) == count
+    client.post(url + '/finish', headers=headers(1))
+    assert client.get(url, headers=headers(1)).json['report'] is None

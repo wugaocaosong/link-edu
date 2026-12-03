@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { musicPanel } from '../services/studioMusic.js';
+
 const props = defineProps({
   sceneElement: { type: Object, default: null },
   completedLessons: { type: Array, default: () => [] },
@@ -14,18 +16,23 @@ const careMenuOpen = ref(false);
 const careAnimation = ref('');
 const careAnimationRunId = ref(0);
 const careLedger = ref(readCareLedger());
+const careStatus = ref('');
 let resizeObserver;
 let careAnimationTimer;
 let careMenuCloseTimer;
 
 function keepCareMenuOpen() {
   clearTimeout(careMenuCloseTimer);
+  careMenuCloseTimer = null;
   careMenuOpen.value = true;
 }
 
 function scheduleCareMenuClose() {
-  clearTimeout(careMenuCloseTimer);
-  careMenuCloseTimer = setTimeout(() => { careMenuOpen.value = false; }, 180);
+  if (careMenuCloseTimer || careAnimation.value) return;
+  careMenuCloseTimer = setTimeout(() => {
+    careMenuCloseTimer = null;
+    if (!interactionOverlay.value?.querySelector(':focus-visible')) careMenuOpen.value = false;
+  }, 320);
 }
 
 function isInsidePlant(clientX, clientY) {
@@ -46,7 +53,7 @@ function isInsidePlant(clientX, clientY) {
 }
 
 function handleScenePointerMove(event) {
-  const card = interactionOverlay.value?.querySelector('.archive-plant-care-card');
+  const card = interactionOverlay.value?.querySelector('.archive-plant-care-actions');
   const cardRect = card?.getBoundingClientRect();
   const overCard = cardRect && event.clientX >= cardRect.left && event.clientX <= cardRect.right
     && event.clientY >= cardRect.top && event.clientY <= cardRect.bottom;
@@ -78,7 +85,7 @@ const pendingLessons = computed(() => props.completedLessons.filter(lesson => {
 const caredLessonCount = computed(() => Object.values(careLedger.value.used).filter(value => value?.kind === 'water' || value?.kind === 'fertilizer').length);
 
 watch(() => [props.lessonsLoaded, ...props.completedLessons.map(lessonId)], ([loaded, ...ids]) => {
-  if (!loaded) return;
+  if (!loaded || !ids.length) return;
     const validIds = [...new Set(ids.filter(Boolean))].sort((a, b) => Number(a) - Number(b));
   if (!careLedger.value.initialized) {
     // Existing history is treated as already seen, with the latest completed lesson
@@ -92,6 +99,8 @@ watch(() => [props.lessonsLoaded, ...props.completedLessons.map(lessonId)], ([lo
 }, { immediate: true });
 
 function careForPlant(kind) {
+  if (careAnimation.value) return;
+  keepCareMenuOpen();
   const lesson = pendingLessons.value[0];
   if (lesson) {
     const id = lessonId(lesson);
@@ -105,7 +114,12 @@ function careForPlant(kind) {
   careAnimation.value = kind;
   careAnimationRunId.value += 1;
   clearTimeout(careAnimationTimer);
-  careAnimationTimer = setTimeout(() => { careAnimation.value = ''; }, 2800);
+  careStatus.value = kind === 'water' ? '正在浇水…' : '正在施肥…';
+  careAnimationTimer = setTimeout(() => {
+    careAnimation.value = '';
+    careStatus.value = (kind === 'water' ? '浇水完成' : '施肥完成') + (lesson ? ' · 已记录本节养护' : ' · 日常养护');
+    if (!interactionOverlay.value?.matches(':hover')) scheduleCareMenuClose();
+  }, 2400);
 }
 
 function closeCareMenuOnBlur(event) {
@@ -175,7 +189,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <svg ref="overlay" class="archive-plant-glow" viewBox="0 0 1672 941" role="group" aria-label="档案袋盆栽互动">
+  <svg ref="overlay" class="archive-plant-glow" viewBox="0 0 1672 941" role="group" aria-label="档案袋场景互动">
+    <g class="speaker-hotspot" role="button" tabindex="0" aria-label="小音箱，设置背景音乐" aria-haspopup="dialog"
+       @click="musicPanel=true" @keydown.enter.prevent="musicPanel=true" @keydown.space.prevent="musicPanel=true">
+      <title>背景音乐</title>
+      <path d="M1248 28 Q1250 23 1258 24 L1309 20 L1387 42 Q1395 45 1394 53 L1387 207 Q1387 215 1380 217 L1310 227 L1228 198 Q1220 195 1221 185 L1225 171 L1248 165 Z"/>
+    </g>
     <defs>
       <filter id="archive-plant-glow-blur" x="-30%" y="-30%" width="160%" height="160%">
         <feGaussianBlur stdDeviation="4" />
@@ -237,15 +256,16 @@ onBeforeUnmount(() => {
       >
         <span class="sr-only">盆栽照料：浇水或施肥</span>
       </button>
-      <div v-if="careMenuOpen" class="archive-plant-care-actions" role="group" aria-label="盆栽照料" @mouseenter="keepCareMenuOpen" @mouseleave="scheduleCareMenuClose">
-        <button type="button" class="archive-care-bubble archive-care-bubble--water" aria-label="浇水" title="浇水" @click.stop="careForPlant('water')">
+      <div v-if="careMenuOpen" class="archive-plant-care-actions" role="group" @keydown.esc.stop="careMenuOpen=false" aria-label="盆栽照料" @mouseenter="keepCareMenuOpen" @mouseleave="scheduleCareMenuClose">
+        <button type="button" class="archive-care-bubble archive-care-bubble--water" aria-label="浇水" title="浇水" :aria-disabled="!!careAnimation" @click.stop="careForPlant('water')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4C9.8 6.2 5.8 10.5 5.8 14.5a6.2 6.2 0 0 0 12.4 0C18.2 10.5 14.2 6.2 12 2.4Z"/><path class="archive-care-icon-shine" d="M9 15.2c.2 1.4 1 2.2 2.3 2.6"/></svg>
           <span>浇水</span>
         </button>
-        <button type="button" class="archive-care-bubble archive-care-bubble--fertilizer" aria-label="施肥" title="施肥" @click.stop="careForPlant('fertilizer')">
+        <button type="button" class="archive-care-bubble archive-care-bubble--fertilizer" aria-label="施肥" title="施肥" :aria-disabled="!!careAnimation" @click.stop="careForPlant('fertilizer')">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 3.7C13 3.4 7.9 4.8 6.2 9.1c-1.2 3.1.4 5.9 3.2 6.2 4.7.4 8.6-4.8 10.2-11.6Z"/><path d="M4.6 20.2c2.7-5.5 6.2-8.5 11.1-10.8"/><path class="archive-care-icon-spark" d="M5 3.5v3m-1.5-1.5h3"/></svg>
           <span>施肥</span>
         </button>
+        <small v-if="careStatus" role="status">{{ careStatus }}</small>
       </div>
     </div>
   </div>
@@ -389,4 +409,14 @@ onBeforeUnmount(() => {
   .archive-fertilizer-dust { animation:none!important;opacity:.65;stroke-dashoffset:0; }
   .archive-fertilizer-spark { animation:none!important;opacity:1; }
 }
+
+.speaker-hotspot {pointer-events:all;cursor:pointer;outline:none;}
+.speaker-hotspot path {fill:#ffe9ba12;stroke:#ffe0a7;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #493626);transition:fill .2s;}
+.speaker-hotspot:is(:hover,:focus-visible) path {fill:#ffdca34a;stroke:#fff6da;stroke-width:3;}
+.archive-plant-care-actions {pointer-events:auto;}
+.archive-care-bubble[aria-disabled=true] {opacity:.68;cursor:wait;}
+.archive-plant-care-actions small {position:absolute;top:100%;left:0;margin-top:6px;white-space:nowrap;font-size:12px;border-radius:12px;background:#392e24da;color:#fff1d9;padding:3px 8px;}
+.archive-plant-water-effects,.archive-plant-fertilizer-effects {animation:care-envelope 2.4s both;}
+.archive-water-stream-bed,.archive-water-stream,.archive-water-drop {animation-delay:.42s;}
+@keyframes care-envelope {0%,100%{opacity:0} 14%,81%{opacity:1}}
 </style>

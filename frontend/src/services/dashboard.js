@@ -55,6 +55,10 @@ export async function askAiReviewQuestion(feedbackId, question) {
   return data
 }
 
+export function removeFeedback(id) {
+  return api.delete('/feedbacks/' + id)
+}
+
 export async function fetchFeedbacks() {
   const { data } = await api.get('/feedbacks')
   return data.items

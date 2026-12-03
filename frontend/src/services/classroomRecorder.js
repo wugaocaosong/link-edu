@@ -1,4 +1,5 @@
 import { MAX_RECORDING_BYTES } from './classroomRecordingStore.js';
+import { attachRecordingMusic } from './studioMusic.js';
 
 // Wait for real audio frames before starting the canvas clock. A newly created
 // Web Audio destination can otherwise begin encoding much later than video.
@@ -60,6 +61,7 @@ export class ClassroomRecorder {
     this.recorder.onerror=()=>{this.onError('录像中断，可预览已取得的片段；课堂不受影响。'); this.stop();};
     this.recorder.onstop=()=>this.finalize();
     this.draw(); if(this.stopping)return;
+    this.music=attachRecordingMusic(this.mixer,this.destination);
     this.recorder.start(1000); this.openSegment();
     this.timer=setInterval(()=>this.draw(),1000/24); this.onState('recording');
   }
@@ -84,7 +86,7 @@ export class ClassroomRecorder {
   }
   pause() {
     if (this.recorder?.state!=='recording' || this.stopping) return;
-    this.closeSegment(); this.recorder.pause(); clearInterval(this.timer);
+    this.closeSegment(); this.recorder.pause(); this.music?.pause(); clearInterval(this.timer);
     this.source?.disconnect(); this.onState('paused');
   }
   async resume() {
@@ -93,7 +95,7 @@ export class ClassroomRecorder {
     if(this.stopping)return;
     this.draw();
     if(this.stopping)return;
-    this.recorder.resume(); this.openSegment(); this.timer=setInterval(()=>this.draw(),1000/24);
+    this.recorder.resume(); this.music?.resume(); this.openSegment(); this.timer=setInterval(()=>this.draw(),1000/24);
     this.onState('recording');
   }
   stop() {
@@ -111,6 +113,7 @@ export class ClassroomRecorder {
     else this.onError('没有取得有效录像，课堂文字记录不受影响。');
   }
   release() {
+    this.music?.release(); this.music=null;
     clearInterval(this.timer); this.source?.disconnect();
     this.stream?.getTracks().forEach(t=>t.stop()); this.mixer?.close().catch(()=>{});
     this.video?.getTracks().forEach(t=>t.stop());

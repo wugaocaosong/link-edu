@@ -234,6 +234,7 @@ function expirePendingTools(){
   }
  }
 }
+const followChat=ref(true)
 const suggestedTopic=ref('')
 const {fabStyle,panelStyle,onResizeDown,onResizeMove,onResizeEnd,onResizeKey,dragging,onFabDown,onPanelDown,suppressClick,clampAll,anchorPanel}=useHelpPosition(fab,panel)
 const reaction=ref(''), resting=ref(false), nearby=ref(false), focused=ref(false), look=ref(0), lookY=ref(0)
@@ -554,7 +555,7 @@ watch(open,async value=>{
  anchorPanel()
  panel.value?.querySelector('button')?.focus()
 })
-watch(()=>messages.value.map(m=>m.text).join(''),async()=>{await nextTick();if(logRef.value)logRef.value.scrollTop=logRef.value.scrollHeight})
+watch(()=>messages.value.map(m=>m.text).join(''),async()=>{await nextTick();if(followChat.value&&logRef.value)logRef.value.scrollTop=logRef.value.scrollHeight})
 watch(()=>context.value?.active,active=>{if(active)stopVoice('授课中，请使用文字助手')})
 watch(()=>route.path,()=>{if(readerTarget.value){close();readerTarget.value=null}})
 watch(()=>auth.user?.id,()=>{clearTimeout(interruptionTimer);interruptionTimer=null;history.value=[];clearAttachmentUrls();historyOpen.value=false;plansOpen.value=false;plans.value=[];planReports.value=[];selectedReport.value=null;draft.value='';practiceReview?.abort();planRequest?.abort();clearReaction();stopVoice();practice.value=null;messages.value=[];open.value=false})
@@ -576,13 +577,13 @@ onUnmounted(()=>{stopVoice();window.removeEventListener('link-help',openFromEven
   <header class="help-chat__bar" @pointerdown="onPanelDown">
    <div v-if="!role" class="assistant-header-character"><AssistantCharacter :pose="pose" :level="level" :quiet="context?.active" :animated="animateCharacter" /></div>
    <div><strong>阿贝贝老师</strong><p role="status">{{ statusText }}</p></div>
-   <button class="assistant-tools-toggle" type="button" aria-controls="assistant-tools" :aria-expanded="toolsOpen" @pointerdown.stop @click="toolsOpen=!toolsOpen">工具</button>
+   <button class="assistant-tools-toggle" type="button" aria-controls="assistant-tools" :aria-expanded="toolsOpen" @pointerdown.stop @click="toolsOpen=!toolsOpen">{{ toolsOpen ? '收起工具' : '工具与备考' }}</button>
    <button type="button" class="close-x" aria-label="关闭小助手" @click="close">×</button>
   </header>
+  <div v-show="toolsOpen" id="assistant-tools" class="assistant-tools-panel">
   <div v-if="suggestedTopic&&mode==='bot'&&!practice&&!voice" class="help-chat__shortcuts">
    <button type="button" :disabled="sending||!!attachment||status==='connecting'" @click="topic=suggestedTopic;selectPractice('structured')">继续练{{ suggestedTopic }}题</button>
   </div>
-  <div v-show="toolsOpen" id="assistant-tools" class="assistant-tools-panel">
   <div class="help-chat__guide"><p>{{ guidance }}</p><div class="help-chat__shortcuts"><template v-if="inLesson"><button v-for="item in shortcuts" :key="item.key" type="button" @click="runAction(item.key)">{{ item.label }}</button></template><button type="button" :disabled="context?.active" @click="replay">新手引导</button></div></div>
   <div class="assistant-style" role="group" aria-label="阿贝贝老师语言风格"><button type="button" :aria-pressed="style==='warm'" @click="changeStyle('warm')">温暖</button><button type="button" :aria-pressed="style==='calm'" @click="changeStyle('calm')">冷静</button></div>
   <div class="assistant-style" role="group" aria-label="阿贝贝老师回复篇幅"><button type="button" :aria-pressed="depth==='brief'" @click="changeDepth('brief')">简洁</button><button type="button" :aria-pressed="depth==='detailed'" @click="changeDepth('detailed')">详细</button></div>
@@ -590,7 +591,6 @@ onUnmounted(()=>{stopVoice();window.removeEventListener('link-help',openFromEven
   <div class="help-chat__tools"><input v-model="query" type="search" aria-label="搜索使用帮助" placeholder="查找使用帮助…"/><button type="button" :aria-pressed="mode==='bot'" @click="switchMode('bot')">问答</button><button type="button" :aria-pressed="mode==='human'" @click="switchMode('human')">记录问题</button></div>
   <div v-if="mode==='bot'" class="help-voice"><button v-if="!voice" type="button" :disabled="context?.active||status==='connecting'" @click="startVoice">开始语音对话</button><template v-else><button @click="stopVoice()">结束语音</button><button v-if="['speaking','thinking'].includes(status)" @click="client.interrupt()">停止回答</button></template><details><summary>语音与隐私</summary><p>点击开始后需授权麦克风，语音和问题将发送至系统已配置的语音及模型服务。默认中文，最多5分钟，静默60秒结束；对话默认不保存，可主动记录。授课期间仅支持文字。</p></details></div>
   <div v-if="query&&mode==='bot'" class="help-chat__matches"><button v-for="item in matches" :key="item.id" @click="answer(item);toolsOpen=false">{{ item.q }}</button><p v-if="!matches.length">没有找到匹配的帮助内容，可在下方提问。</p></div>
-  </div>
   <div v-if="mode==='bot' && !inLesson" class="interview-practice" aria-label="教资面试备考">
    <div class="interview-practice__title"><strong>教资面试备考</strong><button type="button" :aria-expanded="historyOpen" @click="historyOpen=!historyOpen">错题与成长</button><button v-if="practice" type="button" :disabled="sending" @click="selectPractice()">退出训练</button></div>
    <div class="interview-practice__modules">
@@ -628,6 +628,7 @@ onUnmounted(()=>{stopVoice();window.removeEventListener('link-help',openFromEven
     </li></ol>
    </details>
   </details>
+  </div>
   <p v-if="practiceBusy" role="status">{{ onlineDraft||'正在处理练习…' }} <button type="button" @click="practiceReview?.abort();planRequest?.abort()">取消</button></p>
   <div v-if="role" :key="role" class="assistant-role" :class="'assistant-role--'+role">
    <span>{{ role==='student'?'试讲黑板':practiceModule.label }}</span>
@@ -650,7 +651,7 @@ onUnmounted(()=>{stopVoice();window.removeEventListener('link-help',openFromEven
     <p>{{ entry.feedback }}</p>
    </details>
   </section>
-  <div v-show="!historyOpen" ref="logRef" class="help-chat__log" aria-label="帮助对话">
+  <div v-show="!historyOpen" ref="logRef" class="help-chat__log" aria-label="帮助对话" @scroll="followChat=$event.target.scrollHeight-$event.target.scrollTop-$event.target.clientHeight<40">
    <article v-for="(item,index) in messages" :key="index" :class="item.role">
     <p v-if="item.text">{{ item.text }}</p>
     <small v-if="item.usage" class="assistant-usage-line">{{ usageLabel(item.usage) }}</small>
