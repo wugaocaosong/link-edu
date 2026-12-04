@@ -779,7 +779,8 @@ def register_assistant(app):
             auth=registry().consume(data.get('ticket'),scoped=True) if isinstance(data,dict) else None
             if not auth: return
             uid,mode,style,tenant_id,depth=auth
-            if db.session.get(User,uid) is None or not capabilities_for(uid)[mode+'_available']: return
+            user=db.session.get(User,uid)
+            if not user or user.account_status!='active' or not capabilities_for(uid)[mode+'_available']: return
             reg=registry()
             with reg.lock:
                 if uid in reg.live or len(reg.live)>=5:

@@ -12,6 +12,7 @@ from classroom_models import Classroom, ClassroomEvent
 from extensions import db
 from services.classroom_providers import ProviderError
 from services.fraction_study import ROUNDS, VERSION, allocate, capture_summary, digest, playback_index, study_evidence
+from services import study_delivery
 from services.study_review import compile_review, validate_issue
 from study_models import StudyAttempt, StudyParticipant
 from study_routes import attempts, describe, events_for, next_stage
@@ -62,6 +63,35 @@ def allocate_command(tenant, roster):
     db.session.add_all(StudyParticipant(tenant_id=tenant, **r) for r in allocation)
     db.session.commit()
     click.echo('16 人分配已保存。用 roster 导出协调员用表。')
+
+
+@study.command('import-groups')
+@click.argument('tenant', type=int)
+@click.argument('roster', type=click.Path(exists=True, path_type=Path))
+@with_appcontext
+def import_groups(tenant, roster):
+    """Import verified PID / account mappings without reallocating old participants."""
+    with roster.open(encoding='utf-8-sig', newline='') as f:
+        rows = list(csv.DictReader(f))
+    groups = {pid:g for g,pids in study_delivery.GROUPS.items() for pid in pids}
+    if {r.get('code') for r in rows} != set(groups) or len(rows)!=15 or len({r.get('user_id') for r in rows})!=15:
+        raise click.ClickException('需要完整、唯一的 15 个研究编号和账号')
+    for r in rows:
+        if not (r.get('user_id','').isdigit() and r.get('experience') in ('0','1') and r.get('first_form') in ('A','B')):
+            raise click.ClickException('请核实 user_id,experience,first_form')
+        uid, code = int(r['user_id']), r['code']
+        if not TenantMembership.query.filter_by(tenant_id=tenant,user_id=uid,status='active').first():
+            raise click.ClickException('账号不属于该学校')
+        existing = StudyParticipant.query.filter_by(tenant_id=tenant).filter(
+            (StudyParticipant.user_id==uid)|(StudyParticipant.code==code)).first()
+        if existing:
+            if (existing.user_id,existing.code,existing.arm,existing.first_form,existing.experience)!=(uid,code,groups[code],r['first_form'],r['experience']=='1'):
+                raise click.ClickException('已有登记与本次名册冲突，原记录保留')
+        else:
+            db.session.add(StudyParticipant(user_id=uid,tenant_id=tenant,code=code,arm=groups[code],
+                           experience=r['experience']=='1',first_form=r['first_form']))
+    db.session.commit()
+    click.echo('已核对三组名册，共15人。')
 
 
 @study.command('pilot')
@@ -123,7 +153,11 @@ def generate_command(aid, output):
     if row.packet is None:
         raise click.ClickException('请先提交独立自评')
     try:
-        document = compile_review(aid, row.packet)
+        if row.version == study_delivery.VERSION:
+            document = dict(attempt=aid, sha256=digest(row.packet), version=row.version,
+                            model=study_delivery.study_review.MODEL, review=study_delivery.generate(row.packet))
+        else:
+            document = compile_review(aid, row.packet)
     except (ValueError, ProviderError) as exc:
         raise click.ClickException(str(exc)) from exc
     write_json(output, document)
@@ -150,6 +184,27 @@ def speech_probe():
 def issue_command(aid, report):
     row = find_attempt(aid)
     data = json.loads(report.read_text(encoding='utf-8-sig'))
+    if row.version == study_delivery.VERSION:
+        if (not row.packet or data.get('version') != row.version or data.get('attempt') != aid
+                or data.get('sha256') != digest(row.packet) or data.get('model') != study_delivery.study_review.MODEL):
+            raise click.ClickException('实验报告与封存场次不匹配')
+        try:
+            review = study_delivery.checked(row.packet, data.get('review'))
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        if row.issued and row.issued.get('review') == review:
+            return
+        p = db.session.get(StudyParticipant, row.participant_id)
+        current, positions = study_evidence(events_for(row), p.arm)
+        if current['transcript'] != row.packet['transcript']:
+            raise click.ClickException('课堂记录与封存转写不一致')
+        snapshot = dict(review=review, positions=positions, sha256=data['sha256'], model=data['model'], version=row.version,
+                        issued_at=datetime.utcnow().isoformat()+'Z')
+        changed = StudyAttempt.query.filter(StudyAttempt.id==aid, StudyAttempt.issued.is_(None)).update({StudyAttempt.issued:snapshot},synchronize_session=False)
+        if not changed:
+            raise click.ClickException('已发放版本不能覆盖')
+        db.session.commit()
+        return
     if (row.packet is None or not isinstance(data, dict) or data.get('attempt') != aid
             or data.get('sha256') != digest(row.packet)
             or any(not isinstance(data.get(k), str) or not data[k].strip()
@@ -185,6 +240,7 @@ def research_export(aid, output):
     row = find_attempt(aid)
     p = db.session.get(StudyParticipant, row.participant_id)
     result = dict(participant=p.code, arm=p.arm, **describe(row))
+    result['report'] = row.issued
     if row.session_id:
         events = events_for(row)
         evidence, anchors = study_evidence(events, 'multimodal')
@@ -230,7 +286,7 @@ def repeat(aid, reason):
     if rows[-1].id != aid or not reason.strip() or (room and room.state != 'ended'):
         raise click.ClickException('只可补测最近场次。请先结束活动课堂并登记原因。')
     replacement = StudyAttempt(participant_id=row.participant_id, stage=row.stage, number=row.number+1,
-                               previous_id=aid, anomaly=reason.strip(), version=VERSION)
+                               previous_id=aid, anomaly=reason.strip(), version=row.version)
     db.session.add(replacement)
     db.session.commit()
     click.echo(f'新场次 {replacement.id}，关联原场次 {aid}')

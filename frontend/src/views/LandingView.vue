@@ -186,6 +186,7 @@
       </div>
     </section>
   </main>
+  <a v-if="adminLoginUrl" class="landing-admin-link" :href="adminLoginUrl">管理员入口</a>
 </template>
 
 <script setup>
@@ -217,6 +218,8 @@ const menuOpen = ref(false)
 const authMode = ref('login')
 const role = ref('student')
 const name = ref('')
+const localSite = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+const adminLoginUrl = import.meta.env.VITE_ADMIN_LOGIN_URL || (localSite ? 'http://127.0.0.1:5101/admin/login' : '')
 const account = ref('')
 const password = ref('')
 const confirmPassword = ref('')
@@ -616,6 +619,24 @@ function showForgotPassword() {
 </script>
 
 <style scoped>
+.landing-admin-link {
+  position: fixed;
+  z-index: 12;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  padding: 5px 8px;
+  border-radius: 4px;
+  color: #ded9e3;
+  background: rgb(27 23 33 / 72%);
+  font: 12px/1.45 system-ui, sans-serif;
+  text-decoration: none;
+}
+.landing-admin-link:hover, .landing-admin-link:focus-visible {
+  color: white;
+  text-decoration: underline;
+}
+@media print { .landing-admin-link { display: none; } }
+
 .hero-foreground {
   position: absolute;
   inset: 0;

@@ -120,7 +120,8 @@ def recording_media(sid):
     try:
         claims = recording_serializer().loads(request.args.get('ticket',''),max_age=3600)
         room = db.session.get(Classroom,sid)
-        if not isinstance(claims,dict) or not room or claims != {'sid':sid,'uid':room.user_id,'tenant':room.tenant_id}:
+        user = db.session.get(User,room.user_id) if room else None
+        if not user or user.account_status != 'active' or not isinstance(claims,dict) or claims != {'sid':sid,'uid':room.user_id,'tenant':room.tenant_id}:
             abort(404)
     except BadSignature:
         abort(403)
@@ -147,6 +148,9 @@ def serialize(room, include_events=False):
     if attempt:
         data['study_attempt'] = attempt.id
         data['study_stage'] = attempt.stage
+        if attempt.version == 'rmtr-feedback-2' and room.state == 'ended':
+            data.update(report=None, events=[])
+            return data
         from study_models import StudyParticipant
         participant = db.session.get(StudyParticipant, attempt.participant_id)
         data['study_arm'] = participant.arm if participant else None
@@ -275,7 +279,8 @@ def create():
                 return jsonify(serialize(owned(attempt.session_id)))
             from study_models import StudyParticipant
             tenant_id = db.session.get(StudyParticipant, attempt.participant_id).tenant_id
-            topic, subject = '认识几分之一', '小学数学'
+            topic = '分数的初步认识' if attempt.version == 'rmtr-feedback-2' else '认识几分之一'
+            subject = '小学数学'
             mode_value = 'full'
         active = Classroom.query.filter_by(user_id=uid).filter(Classroom.state.in_(['active', 'paused'])).first()
         if active:
@@ -304,7 +309,7 @@ def create():
         db.session.add(room)
         if attempt:
             room.cloud_vision = False
-            room.topic = '认识几分之一'
+            room.topic = topic
             db.session.flush()
             attempt.session_id = session.id
         if plan:
@@ -498,7 +503,9 @@ def consume_ticket(secret):
     changed = db.session.execute(update(ClassroomTicket).where(ClassroomTicket.digest == digest,
         ClassroomTicket.used.is_(False), ClassroomTicket.expires_at > datetime.utcnow()).values(used=True))
     db.session.commit()
-    return db.session.get(ClassroomTicket, digest) if changed.rowcount == 1 else None
+    ticket = db.session.get(ClassroomTicket, digest) if changed.rowcount == 1 else None
+    user = db.session.get(User, ticket.user_id) if ticket else None
+    return ticket if user and user.account_status == 'active' else None
 
 
 @bp.post('/sessions/<int:sid>/finish')
@@ -572,6 +579,9 @@ def report(sid):
 @jwt_required()
 def evidence(sid, event_id):
     owned(sid)
+    attempt = study_session(sid)
+    if attempt and attempt.version == 'rmtr-feedback-2':
+        abort(404)
     row = ClassroomEvent.query.filter_by(id=event_id, session_id=sid, kind='vision').first_or_404()
     filename = row.payload.get('image', '')
     if not filename or Path(filename).name != filename:

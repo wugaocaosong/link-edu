@@ -22,6 +22,7 @@ def test_migrations_target_flask_instance_for_relative_sqlite(tmp_path, monkeypa
     import app as app_module
     from alembic import command
     from alembic.config import Config
+    from alembic.script import ScriptDirectory
     from flask import Flask
     from sqlalchemy import inspect, text
 
@@ -38,7 +39,7 @@ def test_migrations_target_flask_instance_for_relative_sqlite(tmp_path, monkeypa
         command.upgrade(cfg,'head')
         assert not (tmp_path/'relative.db').exists()
         with db.engine.connect() as conn:
-            assert conn.execute(text('select version_num from alembic_version')).scalar()=='20261126_01'
+            assert conn.execute(text('select version_num from alembic_version')).scalar()==ScriptDirectory.from_config(cfg).get_current_head()
         command.downgrade(cfg,'20261120_01')
         assert 'study_attempts' not in inspect(db.engine).get_table_names()
         db.engine.dispose()

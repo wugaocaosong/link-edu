@@ -1,0 +1,17 @@
+<div class="title-row"><h1>数据总览</h1><time>{{ data.date }} · UTC</time></div>
+<div class="kpis">{% for label,value,caption in [('注册账号',data.accounts,'累计注册'),('活跃用户',data.active,'近七日去重登录'),('训练场次',data.training,'累计训练'),('已完成评课',data.completed,'当前课堂报告')] %}
+<div class="kpi"><span>{{ label }}</span><strong>{{ '{:,}'.format(value) }}</strong><small>{{ caption }}</small></div>{% endfor %}</div>
+<div class="plots">
+<section class="trend"><h2>七日活动</h2><p class="legend">━ 活跃用户　▧ 训练场次</p>
+<svg viewBox="0 0 490 147" role="img" aria-label="七日活跃用户与训练场次趋势，具体数据见下表">
+{% for y in [14,63,112] %}<line x1="34" x2="479" y1="{{ y }}" y2="{{ y }}" class="gridline"/>{% endfor %}
+<text x="3" y="18">{{ data.maximum }}</text><text x="10" y="115">0</text>
+{% for t in data.trend %}{% set x=51+loop.index0*68 %}{% set h=96*t.training/data.maximum %}<rect x="{{ x-9 }}" y="{{ 112-h }}" width="18" height="{{ h }}" class="bar"/><text x="{{ x }}" y="137" text-anchor="middle">{{ t.day }}</text>{% endfor %}
+<polyline class="trend-line" points="{% for t in data.trend %}{{ 51+loop.index0*68 }},{{ 112-96*t.users/data.maximum }} {% endfor %}"/>
+{% for t in data.trend %}<circle cx="{{ 51+loop.index0*68 }}" cy="{{ 112-96*t.users/data.maximum }}" r="3.5"><title>{{ t.day }} · 活跃 {{ t.users }} 人 · 训练 {{ t.training }} 场</title></circle>{% endfor %}
+</svg><details><summary>每日明细</summary><table><thead><tr><th>日期（UTC）</th><th>登录人数</th><th>训练场次</th></tr></thead><tbody>{% for t in data.trend %}<tr><td>{{ t.day }}</td><td>{{ t.users }}</td><td>{{ t.training }}</td></tr>{% endfor %}</tbody></table></details></section>
+<section class="breakdown"><h2>评课状态</h2><p>共 {{ data.classrooms }} 节虚拟课堂</p>{% for state,label,n,pct in data.reports %}
+<div class="barrow"><a href="{{ url_for('reports',state=state) }}">{{ label }}</a><progress max="100" value="{{ pct }}" aria-label="{{ label }} {{ pct }}%"></progress><b>{{ n }} <small>({{ pct }}%)</small></b></div>{% else %}<p>尚无虚拟课堂</p>{% endfor %}</section></div>
+<section><div class="section-head"><h2>最近事件</h2><a href="{{ url_for('events') }}">查看审计记录 ↗</a></div>{{ event_table(data.recent) }}</section>
+<section><h2>账户与训练</h2><dl class="facts">{% for k,v in [('七日新增账号',data.new_users),('停用账号',data.disabled),('七日登录未通过（次）',data.denied),('累计训练（分钟）',data.minutes)] %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl></section>
+<section><h2>近七日模型用量</h2><div class="table"><table><thead><tr><th>服务</th><th>账本币种</th><th>使用记录</th><th>已计费记录</th><th>已记录金额</th></tr></thead><tbody>{% for svc,currency,n,billed,amount in data.usage %}<tr><td>{{ svc }}</td><td>{{ currency }}</td><td>{{ n }}</td><td>{{ billed }}</td><td>{{ '%.4f'|format(amount) if amount is not none else '待核算' }}</td></tr>{% else %}<tr><td colspan="5">此期间没有用量记录</td></tr>{% endfor %}</tbody></table></div></section>

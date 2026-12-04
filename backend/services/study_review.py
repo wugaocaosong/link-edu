@@ -221,28 +221,28 @@ def user_content(packet):
     return json.dumps(packet, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
 
-def post_review(url, token, packet, credential):
+def post_review(url, token, packet, credential, *, system=SYSTEM, max_tokens=MAX_TOKENS):
     content = user_content(packet)
-    upper = len((SYSTEM + content).encode('utf-8')) + 1024
+    upper = len((system + content).encode('utf-8')) + 1024
     provider = llm_provider()
     if provider == 'openai_next':
         from services import classroom_credits as credits
         input_price = price('OPENAI_NEXT_DIALOGUE_INPUT_USD_PER_MILLION')
         output_price = price('OPENAI_NEXT_DIALOGUE_OUTPUT_USD_PER_MILLION')
         usage_id = credits.reserve('dialogue', 'dialogue', MODEL,
-                                   (upper * input_price + MAX_TOKENS * output_price) / 1e6, None)
+                                   (upper * input_price + max_tokens * output_price) / 1e6, None)
         settle_usage = credits.settle
     else:
         input_price = price('AI_LLM_INPUT_CNY_PER_MILLION')
         output_price = price('AI_LLM_OUTPUT_CNY_PER_MILLION')
-        usage_id = reserve('dialogue', (upper * input_price + MAX_TOKENS * output_price) / 1e6, None)
+        usage_id = reserve('dialogue', (upper * input_price + max_tokens * output_price) / 1e6, None)
         settle_usage = settle
     try:
         response = httpx.post(url, headers={'Authorization': f'Bearer {token}'}, timeout=90,
             json={'model': MODEL,
-                  'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': content}],
+                  'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}],
                   'temperature': TEMPERATURE, 'top_p': TOP_P, 'thinking': {'type': 'disabled'},
-                  'max_tokens': MAX_TOKENS, 'response_format': {'type': 'json_object'}})
+                  'max_tokens': max_tokens, 'response_format': {'type': 'json_object'}})
         if response.status_code != 200:
             raise provider_http_error(response.status_code, 'DeepSeek' if provider != 'openai_next' else 'OpenAI Next', credential)
         result = response.json()
@@ -263,21 +263,22 @@ def post_review(url, token, packet, credential):
         raise ProviderError('评课模型返回JSON结构无效，本次未生成报告') from None
 
 
-def complete_model(packet):
+def complete_model(packet, **options):
     """Send one frozen request. The user message is the sealed packet and nothing else."""
-    assert_frozen_model()
+    if not options:
+        assert_frozen_model()
     if llm_provider() == 'openai_next':
         endpoint = os.getenv('OPENAI_NEXT_BASE_URL', 'https://api.openai-next.com/v1').rstrip('/')
         if endpoint != 'https://api.openai-next.com/v1':
             raise ProviderError('OpenAI Next端点必须为 https://api.openai-next.com/v1，本次未发送密钥')
         account = 'test' if current_app.config.get('CLASSROOM_API_PROFILE') == 'test' else 'dialogue'
         credential = f'OPENAI_NEXT_{account.upper()}_API_KEY'
-        return post_review(endpoint + '/chat/completions', key(credential), packet, credential)
+        return post_review(endpoint + '/chat/completions', key(credential), packet, credential, **options)
     credential = deepseek_credential('dialogue')
     endpoint = os.getenv('DEEPSEEK_BASE_URL', 'https://api.deepseek.com').rstrip('/')
     if not endpoint.startswith('https://'):
         raise ProviderError('DeepSeek端点必须使用HTTPS，本次未发送密钥')
-    return post_review(endpoint + '/chat/completions', key(credential), packet, credential)
+    return post_review(endpoint + '/chat/completions', key(credential), packet, credential, **options)
 
 
 def compile_review(attempt, packet):

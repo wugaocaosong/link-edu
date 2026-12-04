@@ -4,6 +4,7 @@ from werkzeug.wsgi import get_input_stream
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
+from admin_models import log_event
 from models import AiFeedback, BoardMailReceipt, TrainingJournal, User
 from datetime import date
 from uuid import UUID, uuid4
@@ -68,13 +69,14 @@ def register():
         role=role,
     )
     db.session.add(user)
-    from sqlalchemy.exc import IntegrityError
     try:
+        db.session.flush()
+        personal_tenant_for(user)
+        log_event('user:'+str(user.id), 'register', user.id)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         return jsonify(message='该账号已经注册，请直接登录'), 409
-    personal_tenant_for(user, commit=True)
     return jsonify(message='注册成功', user=user.to_dict()), 201
 
 
@@ -90,16 +92,20 @@ def login():
         return jsonify(message='请填写账号和密码', code='invalid_credentials'), 400
 
     user = User.query.filter_by(account=account).first()
-    if not user or not check_password_hash(user.password_hash, password):
-        return jsonify(message='账号或密码错误'), 401
+    if not user or not check_password_hash(user.password_hash, password) or user.account_status != 'active':
+        log_event('login', 'login_denied', user.id if user else None)
+        db.session.commit()
+        return jsonify(message='账号或密码错误，或账号不可用'), 401
 
-    token = create_access_token(identity=str(user.id))
+    token = create_access_token(identity=str(user.id), additional_claims={'av': user.auth_version})
     memberships = TenantMembership.query.filter_by(user_id=user.id, status='active').all()
     if not memberships:
         personal_tenant_for(user, commit=True)
         memberships = TenantMembership.query.filter_by(user_id=user.id, status='active').all()
     from tenancy import current_tenant
     active = current_tenant(user)
+    log_event('user:'+str(user.id), 'login', user.id, active.id)
+    db.session.commit()
     return jsonify(access_token=token, user=user.to_dict(),
                    tenants=[{**item.tenant.to_dict(item.role), 'active': item.tenant_id == active.id}
                             for item in memberships])

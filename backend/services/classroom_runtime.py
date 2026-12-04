@@ -102,7 +102,7 @@ class LiveClassroom:
         attempt = StudyAttempt.query.filter_by(session_id=self.sid).first()
         self.study_stage = attempt.stage if attempt else None
         participant = db.session.get(StudyParticipant, attempt.participant_id) if attempt else None
-        self.conceal_camera = bool(participant and participant.arm == 'transcript')
+        self.conceal_camera = bool(participant and participant.arm in ('transcript', 'A', 'B'))
         self.study_cues = {}
         self.turn_cues = {}
         self.reply_clock = None

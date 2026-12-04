@@ -6,6 +6,7 @@ import StudyAssessment from '../components/StudyAssessment.vue'
 import StudyDebrief from '../components/StudyDebrief.vue'
 
 const names={pre:'共同前测',round1:'首次试讲',round2:'第二次试讲',post:'共同后测'}
+const groupNames={A:'转写评课组', B:'转写锚定组', C:'多模态评课组', transcript:'转写评课组', multimodal:'多模态评课组'}
 const auth=useAuthStore(), userId=computed(()=>Number(auth.user?.id))
 const info=ref(null), selected=ref(null), consent=ref(false), error=ref(''), busy=ref(false)
 const row=computed(()=>info.value?.attempts.find(r=>r.id===selected.value))
@@ -32,11 +33,11 @@ onMounted(refresh)
 </script>
 <template>
   <main class="fraction-study">
-    <header><h1>认识几分之一</h1><router-link to="/classroom">返回演绎厅</router-link></header>
+    <header><h1>{{ info?.topic || '试讲实验' }}</h1><router-link to="/classroom">返回演绎厅</router-link></header>
     <p v-if="error" role="alert">{{ error }} <button @click="refresh()">重试</button></p>
     <p v-if="info && !info.enrolled">当前账号尚未登记本次实验，请联系协调员。</p>
     <template v-if="info?.enrolled">
-      <p>{{ info.code }} <template v-if="info.arm"> · {{ info.arm==='multimodal'?'多模态评课组':'转写评课组' }}</template></p>
+      <p>{{ info.code }} <template v-if="info.arm"> · {{ groupNames[info.arm] }}</template></p>
       <nav v-if="info.attempts.length" aria-label="我的实验场次">
         <button v-for="r in info.attempts" :key="r.id" :aria-current="r.id===selected?'step':undefined"
           :disabled="row && !row.finished && row.stage===info.stage && !training"
@@ -53,7 +54,8 @@ onMounted(refresh)
         <StudyAssessment v-if="!training" :key="row.id" :attempt="row" :user-id="userId" @finished="refresh()"/>
         <section v-else-if="row.class_state!=='ended'">
           <h2>{{ names[row.stage] }} · 10 分钟</h2>
-          <p>请使用{{ row.stage==='round1'?'折纸':'纸带' }}，围绕“平均分”和“几分之一”面向三名学生授课。</p>
+          <p v-if="row.version==='rmtr-feedback-2'">请围绕“分数的初步认识”面向三名虚拟学生试讲。</p>
+          <p v-else>请使用{{ row.stage==='round1'?'折纸':'纸带' }}，围绕“平均分”和“几分之一”面向三名学生授课。</p>
           <router-link :to="{path:'/classroom',query:{study:row.id,...(row.session_id?{session:row.session_id}:{})}}">进入虚拟学生课堂</router-link>
         </section>
         <StudyDebrief v-else :key="row.id+'-'+revision" :attempt="row" :user-id="userId" :code="info.code" @changed="refresh(true)"/>

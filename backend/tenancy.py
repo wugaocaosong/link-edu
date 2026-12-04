@@ -13,6 +13,7 @@ from flask_jwt_extended import jwt_required
 from sqlalchemy import UniqueConstraint
 
 from extensions import db
+from admin_models import log_event
 
 
 class Tenant(db.Model):
@@ -198,6 +199,7 @@ def add_member(tenant_id):
         existing.role, existing.status = role, 'active'
     else:
         db.session.add(TenantMembership(tenant_id=tenant_id, user_id=invitee.id, role=role))
+    log_event('user:'+str(user.id), 'member_add', invitee.id, tenant_id, after=role)
     db.session.commit()
     return jsonify(member={'account': invitee.account, 'name': invitee.name, 'role': role}), 201
 
@@ -232,6 +234,7 @@ def remove_member(tenant_id, user_id):
         return jsonify(message='无权移除该机构成员'), 403
     if target.role == 'owner':
         return jsonify(message='请先移交机构所有权'), 409
+    log_event('user:'+str(actor.id), 'member_remove', user_id, tenant_id, before=target.role)
     target.status = 'removed'
     db.session.commit()
     return jsonify(message='成员已移出机构')

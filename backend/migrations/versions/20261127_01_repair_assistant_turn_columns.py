@@ -26,15 +26,5 @@ def upgrade():
 
 
 def downgrade():
-    connection = op.get_bind()
-    inspector = sa.inspect(connection)
-    for table in ('classroom_credit_usage', 'classroom_api_usage'):
-        if not inspector.has_table(table):
-            continue
-        columns = {column['name'] for column in inspector.get_columns(table)}
-        index_name = f'ix_{table}_assistant_turn'
-        if index_name in {index['name'] for index in inspector.get_indexes(table)}:
-            op.drop_index(index_name, table_name=table)
-        if 'assistant_turn' in columns:
-            op.drop_column(table, 'assistant_turn')
-        inspector = sa.inspect(connection)
+    # These columns already belong to 20261125_01; its downgrade removes them.
+    pass

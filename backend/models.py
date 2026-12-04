@@ -8,6 +8,8 @@ class User(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     account = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    account_status = db.Column(db.String(16), nullable=False, default='active', server_default='active')
+    auth_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     password_hash = db.Column(db.String(255), nullable=False)
     name = db.Column(db.String(64), nullable=False)
     role = db.Column(db.String(32), nullable=False, default='student')

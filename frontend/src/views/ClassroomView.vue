@@ -27,7 +27,7 @@ const route=useRoute(), router=useRouter(), live=useClassroom();
 const showTablet = ref(!route.query.session && !route.query.practice && !route.query.study)
 const studyId = computed(() => Number(route.query.study) || room.value?.study_attempt)
 const studyArm = ref('')
-const concealCamera = computed(() => studyArm.value === 'transcript' || room.value?.study_arm === 'transcript')
+const concealCamera = computed(() => ['transcript','A','B'].includes(studyArm.value || room.value?.study_arm))
 const classroomSurface = ref(null)
 async function enterClassroom() {
   showTablet.value = false

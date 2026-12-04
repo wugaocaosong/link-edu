@@ -114,6 +114,8 @@ def constrain_line(step, text):
 
 
 def study_evidence(events, arm):
+    three_group = arm in ('A','B','C')
+    arm = {'A':'transcript','B':'transcript','C':'multimodal'}.get(arm, arm)
     if arm not in ('transcript', 'multimodal'):
         raise ValueError('未知实验条件')
     replies = playback_index(events)
@@ -141,8 +143,17 @@ def study_evidence(events, arm):
         turns = {row[1]: i for i, row in enumerate(ordered, 1)}
         packet['playback'] = [dict(row, turn=turns.get(row['event_id'])) for row in playback]
         packet['teacher_motion'] = motion_evidence(events)
-    return packet, [{'turn': i, 'event_id': eid, 'at_ms': ms}
-                    for i, (ms, eid, _, _) in enumerate(ordered, 1)]
+        if three_group:
+            packet['teacher_turn_times'] = [{'turn': i, 'at_ms': ms} for i,(ms,_,speaker,_) in enumerate(ordered,1) if speaker=='教师']
+    positions = [{'turn': i, 'event_id': eid, 'at_ms': ms}
+                 for i, (ms, eid, _, _) in enumerate(ordered, 1)]
+    if three_group:
+        by_event = {r['event_id']: r for r in playback}
+        for pos in positions:
+            if pos['event_id'] in by_event:
+                reply = by_event[pos['event_id']]
+                pos.update(at_ms=reply['start_ms'], end_ms=reply['end_ms'])
+    return packet, positions
 
 
 def capture_summary(evidence):

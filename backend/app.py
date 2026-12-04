@@ -29,6 +29,13 @@ def create_app(config_class=Config):
     db.init_app(app)
     jwt.init_app(app)
 
+    @jwt.token_in_blocklist_loader
+    def account_revoked(_header, payload):
+        from models import User
+        uid = str(payload.get('sub', ''))
+        user = db.session.get(User, int(uid)) if uid.isdecimal() else None
+        return bool(user and (user.account_status != 'active' or payload.get('av', 0) != user.auth_version))
+
     @jwt.expired_token_loader
     def expired_token(_jwt_header, _jwt_payload):
         return jsonify(message='登录状态已失效，请重新登录', code='token_expired'), 401

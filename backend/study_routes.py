@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from classroom_models import Classroom, ClassroomEvent
 from extensions import db
 from services.fraction_study import ROUNDS, STAGES, VERSION, study_evidence
+from services import study_delivery
 from services.classroom_clock import timing
 from study_models import StudyAttempt, StudyParticipant
 from tenancy import Tenant, TenantMembership, tenant_id_for_request
@@ -78,7 +79,8 @@ def describe(row):
             'finished_at': row.finished.isoformat() + 'Z' if row.finished else None,
             'session_id': row.session_id, 'class_state': room.state if room else None,
             'active_seconds': timing(room)['active_elapsed'] if room and room.ended_at else None,
-            'assessment': row.assessment, 'reflection': row.reflection, 'report': row.issued,
+            'assessment': row.assessment, 'reflection': row.reflection, 'report': ({'version': study_delivery.VERSION, 'issued_at': row.issued.get('issued_at')}
+                if row.issued and row.version == study_delivery.VERSION else row.issued),
             'goal': row.goal}
 
 
@@ -91,6 +93,7 @@ def overview():
     rows = attempts(p)
     stage = next_stage(rows)
     return jsonify(enrolled=True, code=p.code, stage=stage,
+                   topic='分数的初步认识' if p.arm in study_delivery.GROUPS else '认识几分之一',
                    arm=p.arm if stage != 'pre' else None, attempts=[describe(r) for r in rows])
 
 
@@ -110,7 +113,7 @@ def open_attempt():
     existing = [r for r in rows if r.stage == stage]
     if existing:
         return jsonify(describe(existing[-1]))
-    row = StudyAttempt(participant_id=p.id, stage=stage, version=VERSION)
+    row = StudyAttempt(participant_id=p.id, stage=stage, version=study_delivery.VERSION if p.arm in study_delivery.GROUPS else VERSION)
     db.session.add(row)
     try:
         db.session.commit()
@@ -201,11 +204,20 @@ def evidence(aid):
     row = owned_attempt(aid)
     if row.stage not in ROUNDS or not row.reflection or not row.session_id:
         abort(409)
-    events = events_for(row)
     p = db.session.get(StudyParticipant, row.participant_id)
-    _, anchors = study_evidence(events, p.arm)
+    if row.version == study_delivery.VERSION:
+        if not row.issued:
+            abort(409, description='报告尚未发放')
+        anchors = row.issued.get('positions')
+        if anchors is None:
+            packet, anchors = study_evidence(events_for(row), p.arm)
+            if packet['transcript'] != row.packet['transcript']:
+                abort(409, description='课堂记录与封存转写不一致，暂不能定位')
+        view = study_delivery.participant_view(p.arm, row.packet, anchors, row.issued['review'])
+        return jsonify(version=study_delivery.VERSION, html=study_delivery.render_view(view))
     # Playback and motion are research-only in the transcript arm. The browser
     # receives replay anchors for its own recording after independent reflection.
+    _, anchors = study_evidence(events_for(row), p.arm)
     return jsonify(turns=anchors, transcript=row.packet['transcript'])
 
 
