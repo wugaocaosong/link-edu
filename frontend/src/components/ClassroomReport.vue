@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, onBeforeUnmount, onMounted, watch, nextTick } from 'vue';
-import { ArrowUpRight, Focus2, ListDetails, ShieldCheck, Bulb, Photo, Refresh, Printer, MoodSmile, School, Book2 } from '@vicons/tabler';
+import { ArrowUpRight, Focus2, ListDetails, ShieldCheck, Bulb, Photo, Refresh, Printer, Book2 } from '@vicons/tabler';
 import { api } from '../services/api';
 import { buildReview, formatReportTime as time, formatReportDate, rubricStatusLabel } from '../services/classroomReview.js';
 import { fetchRagChunk } from '../services/rag.js';
@@ -29,6 +29,13 @@ function conciseCoachText(value,maxLength=92){
   const lastBoundary=Math.max(sample.lastIndexOf('，'),sample.lastIndexOf('；'),sample.lastIndexOf('。'));
   const end=lastBoundary>=Math.floor(maxLength*.58)?lastBoundary+1:maxLength;
   return `${text.slice(0,end).replace(/[，；\s]+$/,'')}…`;
+}
+function rubricAdvice(item){
+  if(item.next_step?.trim())return item.next_step;
+  if(item.status==='insufficient')return '证据不足，本项暂不形成确定性建议。';
+  if(item.status==='not_observed')return '本节未观察到相关机会，可在下一次教学中安排对应任务后再复核。';
+  if(item.status==='not_applicable')return '本项不适用于本节课程内容。';
+  return '本项暂无具体练习建议，可结合测评依据设计针对性练习。';
 }
 const lessonCases=computed(()=>{
   const topic=String(props.room?.topic||props.room?.report?.topic||'').toLowerCase();
@@ -102,6 +109,16 @@ const rubricGroups=computed(()=>{
   const domains=view.value.rubric?.domains||[];
   return domains.map(domain=>({...domain,items:(view.value.rubric?.items||[]).filter(item=>item.domain_key===domain.key)}));
 });
+const legacyRubricGroups=[
+  {key:'goals_content',label:'目标与学科内容',weight:25,items:[
+    {key:'1.1',label:'目标与课程要求对齐',weight:8},{key:'1.2',label:'学科内容准确与解释',weight:9},{key:'1.3',label:'任务与目标匹配',weight:8}]},
+  {key:'implementation_practice',label:'教学实施与学科实践',weight:25,items:[
+    {key:'2.1',label:'教学结构与节奏',weight:8},{key:'2.2',label:'讲解与示范可理解性',weight:8},{key:'2.3',label:'实践与问题解决机会',weight:9}]},
+  {key:'interaction_feedback',label:'互动与形成性反馈',weight:30,items:[
+    {key:'3.1',label:'问题设计与思维要求',weight:10},{key:'3.2',label:'回应利用与教学调整',weight:10},{key:'3.3',label:'反馈具体性与纠错',weight:10}]},
+  {key:'technology_evidence',label:'技术融合与学习证据',weight:20,items:[
+    {key:'4.1',label:'教学技术与目标的功能匹配',weight:7},{key:'4.2',label:'学习过程与成果证据',weight:7},{key:'4.3',label:'评价闭环与课堂收束',weight:6}]},
+];
 const status=computed(()=>({deleted:'报告已删除',idle:'待评课',running:'评课进行中',completed:'已完成',failed:'生成失败',insufficient:'证据不足 · 未生成'}[props.room.report_state]||'待评课'));
 const drawerOpen=ref(false), drawerTitle=ref('课堂证据'), evidence=ref([]), filter=ref('');
 const playbackEvent=ref(null);
@@ -114,11 +131,6 @@ const filtered=computed(()=>evidence.value.filter(e=>!filter.value || `${eventLa
 const motion=computed(()=>props.room.report?.motion_evidence);
 const sources=computed(()=>props.room.report?.sources||[]);
 const behaviorLabels={teacher_question:'教师提问',student_response:'学生完整回应',question_response:'提问与回应',teacher_followup:'教师追问',teacher_feedback:'教师反馈',teacher_summary:'课堂小结',post_question_silence:'提问后的静默间隔',board_observation:'可见板书',board_speech_context:'板书与授课发言',motion_speech_context:'动作与授课发言',teacher_writing_observation:'书写动作线索',teacher_pointing_observation:'指向动作线索',facial_appearance_observation:'面部外观描述'};
-const coachingVisuals={
-  emotional_support:{icon:MoodSmile,caption:'师生回应与支持',tone:'emotion'},
-  classroom_organization:{icon:School,caption:'流程组织与课堂节奏',tone:'organization'},
-  instructional_support:{icon:Book2,caption:'讲解、反馈与思维支持',tone:'instruction'},
-};
 const behaviors=computed(()=>props.room.behavior_analysis?.segments||[]);
 const teachingProfileSummary=computed(()=>{
   const evidencedFocuses=view.value.coachingFocuses.filter(item=>item.evidence.length);
@@ -191,7 +203,6 @@ function evidenceExplanation(event){
   };
   return messages[event.type]||'这是一条已保存的课堂事件，建议结合视频画面和前后文一起复核。';
 }
-const evidenceStatusLabel=status=>({supported:'有课堂证据',partial:'部分证据',insufficient:'证据不足'}[status]||'待复核');
 function withEvidenceTimes(value){
   const eventTimes=new Map(view.value.events.map(event=>[String(event.id),time(event.at_ms)]));
   return String(value||'').replace(/事件\s*(\d+(?:\s*(?:、|，|,|和|及)\s*(?:事件\s*)?\d+)*)/g,(_match,ids)=>{
@@ -259,7 +270,7 @@ function releaseImage(){imageRequest++;if(image.value)URL.revokeObjectURL(image.
 watch(imageOpen,open=>{if(!open)releaseImage();});
 onBeforeUnmount(()=>{releaseImage();clearInterval(mmPoll);});
 function regenerate(){
-  if(!props.busy && window.confirm('重新评课会调用 AI 并消耗授课额度；成功后更新本节报告。确认继续？'))emit('regenerate',objection.value.trim());
+  if(!props.busy && window.confirm('将使用本节已保存的课堂记录，按 LINK 12 项量规调用 AI 重新评课，并更新当前报告。此操作会消耗授课额度。确认继续？'))emit('regenerate',objection.value.trim());
 }
 </script>
 <template>
@@ -416,37 +427,43 @@ function regenerate(){
     </div>
     <div v-if="view.hasReport" class="report-full-width">
       <section class="review-panel report-profile" aria-labelledby="profile-heading">
-        <div class="report-section-title"><div><p class="review-eyebrow">02 / OBSERVATION THEMES</p><h2 id="profile-heading"><Focus2 aria-hidden="true" />课堂观察与练习建议</h2></div><span>有证据才形成观察</span></div>
-        <p class="review-caption">观察主题参考 CLASS-Secondary 的领域组织；LINK 未经过该量表的正式培训、认证或本地信效度验证。</p>
-        <template v-if="view.hasCoaching">
-          <section v-for="group in view.coachingGroups" :key="group.key" class="coach-domain-group" :class="`tone-${coachingVisuals[group.key]?.tone||'instruction'}`">
-            <header class="coach-domain-heading"><span class="coach-domain-icon"><component :is="coachingVisuals[group.key]?.icon||Book2" aria-hidden="true" /></span><div><h3>{{ group.label }}</h3><small>{{coachingVisuals[group.key]?.caption||'课堂观察与练习方向'}}</small></div><span class="coach-domain-count">{{group.focuses.length}} 项观察</span></header>
-            <article v-for="focus in group.focuses" :key="focus.key" class="coach-focus-card">
-              <header><strong>{{ focus.label }}</strong><span>{{ evidenceStatusLabel(focus.evidence_status) }}</span></header>
-              <div class="coach-focus-block coach-focus-observation"><span class="coach-focus-block-icon"><Focus2 aria-hidden="true" /></span><div><b>课堂观察</b><p>{{ withEvidenceTimes(focus.observation) }}</p></div></div>
-              <small v-if="focus.validation_notice" class="review-caption">{{ focus.validation_notice }}</small>
-              <small v-if="focus.evidence.some(event=>event.type==='student')" class="review-caption">本条引用含 LINK 虚拟学生生成的模拟回应，不代表真实学生表现。</small>
-              <div class="coach-focus-block coach-focus-practice"><span class="coach-focus-block-icon"><Bulb aria-hidden="true" /></span><div><b>下一步练习</b><p>{{ withEvidenceTimes(focus.recommendation) }}</p></div></div>
-              <div v-if="focusTimeline(focus).length" class="coach-evidence-timeline">
-                <div class="coach-evidence-timeline__heading"><span>录像回看位置</span><small>点击时间点查看片段</small></div>
-                <div class="coach-evidence-timeline__track" role="group" :aria-label="focus.label+'对应的录像时间点'">
-                  <button v-for="(point,index) in focusTimeline(focus)" :key="point.event.id??`${point.label}-${index}`" type="button" class="coach-evidence-timeline__point" :style="{left:`${point.position}%`}" :aria-label="`回看 ${point.label}`" :title="`回看 ${point.label}`" @click="showEvidence([point.event],`${focus.label} · ${point.label}`)" />
-                </div>
-                <div class="coach-evidence-timeline__axis"><span>0:00</span><span>{{time(Math.max(view.duration||0,view.span||0))}}</span></div>
-                <div class="coach-evidence-timeline__labels"><button v-for="(point,index) in focusTimeline(focus)" :key="`time-${point.event.id??index}`" type="button" @click="showEvidence([point.event],`${focus.label} · ${point.label}`)">{{point.label}}</button></div>
-              </div>
-              <div class="kb-source-actions"><button type="button" class="review-button" :disabled="!focus.evidence.length" @click="showEvidence(focus.evidence,focus.label+' · 课堂片段')">回看课堂片段</button><span v-if="focus.evidence.length" class="coach-evidence-times">录像时间：{{evidenceTimes(focus.evidence)||'时间未记录'}}</span><span v-if="focus.sources.length">教学依据 {{ focus.sources.length }} 项</span></div>
-              <details v-if="focus.sources.length" class="dimension-sources"><summary>查看依据原文</summary><article v-for="source in focus.sources" :key="source.id"><strong>{{ source.title }}</strong><p>{{ source.text }}</p><button v-if="source.isKb" type="button" class="review-button" @click="showKbSource(source,focus.evidence)">知识库原文</button></article></details>
-            </article>
-          </section>
-          <p v-if="!view.coachingGroups.length" class="review-inline-alert">本节暂未形成有充分课堂证据支持的观察建议。可以回看时间线并补充课堂目标或教师说明。</p>
-          <p class="review-caption">学生投入不根据 LINK 虚拟学生的回答推断；需要真实学生的可观察证据才能讨论该主题。</p>
+        <div class="report-section-title rubric-suggestion-heading"><div><p class="review-eyebrow">LINK RUBRIC · 12 INDICATORS</p><h2 id="profile-heading">课堂测评与改进建议</h2></div><div class="rubric-suggestion-heading__actions"><span v-if="view.rubric">已评 {{view.rubric.scored_count}} / {{view.rubric.item_count}} 项</span><small v-if="busy||room.report_state==='running'" role="status" aria-live="polite">正在评课，请稍后…</small><button type="button" class="review-button" :disabled="busy||room.report_state==='running'" @click="regenerate"><Refresh aria-hidden="true" />重新评课</button></div></div>
+        <p class="review-caption">按 4 个一级指标归类；评分、证据状态与建议对应同一项。点击时间可回看录像。</p>
+        <div v-if="view.rubric?.items?.length" class="rubric-suggestion-table-wrap">
+          <table class="rubric-suggestion-table">
+            <thead><tr><th scope="col">一级指标</th><th scope="col">二级指标</th><th scope="col">测评结果</th><th scope="col">测评依据</th><th scope="col">改进建议</th><th scope="col">录像回看</th></tr></thead>
+            <tbody v-for="group in rubricGroups" :key="group.key">
+              <tr class="rubric-suggestion-table__domain"><th colspan="6" scope="rowgroup">{{group.label}}<small>权重 {{group.weight}}% · 已评 {{group.scored_count}} / {{group.item_count}} 项</small></th></tr>
+              <tr v-for="item in group.items" :key="item.key" class="rubric-suggestion-table__item">
+                <td>{{group.label}}<small>一级指标 · {{group.weight}}%</small></td>
+                <td><strong>{{item.key}} {{item.label}}</strong><small>二级指标 · 权重 {{item.weight}}%</small></td>
+                <td><span class="rubric-suggestion-status" :class="`is-${item.status}`">{{item.score==null?'—':`${item.score} / 5`}}</span><small>{{rubricStatusLabel(item.status)}}</small></td>
+                <td><p>{{conciseCoachText(item.rationale,150)}}</p><small v-if="item.evidence_notice">{{item.evidence_notice}}</small></td>
+                <td><p>{{conciseCoachText(rubricAdvice(item),150)}}</p></td>
+                <td><button v-if="item.evidence.length" type="button" class="rubric-suggestion-replay" @click="showEvidence(item.evidence,`${item.key} ${item.label} · 测评依据`)">{{evidenceTimes(item.evidence)||`查看 ${item.evidence.length} 条`}} ↗</button><span v-else class="rubric-suggestion-no-evidence">暂无可回看片段</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <template v-else>
+          <p class="review-inline-alert">这份旧报告生成时还没有 12 项评分结果。下面列出本次测评的完整指标；重新评课后，系统才会根据课堂记录补上逐项评分、证据和建议。</p>
+          <div class="rubric-suggestion-table-wrap">
+            <table class="rubric-suggestion-table rubric-suggestion-table--pending">
+              <thead><tr><th scope="col">一级指标</th><th scope="col">二级指标</th><th scope="col">测评结果</th><th scope="col">测评依据</th><th scope="col">改进建议</th><th scope="col">录像回看</th></tr></thead>
+              <tbody v-for="group in legacyRubricGroups" :key="group.key">
+                <tr class="rubric-suggestion-table__domain"><th colspan="6" scope="rowgroup">{{group.label}}<small>权重 {{group.weight}}%</small></th></tr>
+                <tr v-for="item in group.items" :key="item.key" class="rubric-suggestion-table__item">
+                  <td>{{group.label}}<small>一级指标 · {{group.weight}}%</small></td>
+                  <td><strong>{{item.key}} {{item.label}}</strong><small>二级指标 · 权重 {{item.weight}}%</small></td>
+                  <td><span class="rubric-suggestion-status is-insufficient">待重新评课</span><small>旧报告未保存此项评分</small></td>
+                  <td><p>旧报告未按此指标整理证据；需重新核对本节课堂记录。</p></td>
+                  <td><p>重新评课后，将结合本项表现给出针对性的下一步练习。</p></td>
+                  <td><span class="rubric-suggestion-no-evidence">重新评课后生成</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </template>
-        <section v-else-if="view.legacyNotes.length" class="coach-domain-group legacy-coach-notes">
-          <h3>历史报告中的旧版观察项</h3><p class="review-caption">这些内容保留自旧版 LINK 六维报告，仅隐藏旧分数；它们没有被重新验证或转换为 CLASS-Secondary 结论。重新生成后才会按新教练结构输出。</p>
-          <article v-for="note in view.legacyNotes" :key="note.key" class="coach-focus-card"><header><strong>{{ note.label }}</strong><span>{{ evidenceStatusLabel(note.evidenceStatus) }}</span></header><p>{{ note.reason }}</p><button type="button" class="review-button" :disabled="!note.evidence.length" @click="showEvidence(note.evidence,note.label+' · 历史证据')">查看 {{ note.evidence.length }} 条课堂证据</button></article>
-        </section>
-        <p v-else class="review-caption">暂无教练反馈。完成课堂采集后可生成新的证据关联建议。</p>
       </section>
     <section v-if="room.state==='ended' && mmAvailable" class="review-panel" aria-labelledby="mm-tba-heading">
       <div class="report-section-title"><div><p class="review-eyebrow">MM-TBA</p><h2 id="mm-tba-heading">录像动作分析</h2></div><span>SlowFast ACRN · 需回看核对</span></div>

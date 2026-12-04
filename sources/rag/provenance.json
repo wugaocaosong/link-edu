@@ -23,6 +23,14 @@
     "source_url": "https://jpk.basic.smartedu.cn/tztgnew2023/20220919/41709.html",
     "license_note": "仅保存评价指标摘要与来源链接；不复制附件，核实附件授权后再导入"
   },
+  "sources/rag/corpus/classroom_knowledge/moe-math-curriculum-2022-fractions.md": {
+    "source_url": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582346895190.pdf",
+    "license_note": "教育部公开课标原文的短摘录与独立摘要；官方原版 PDF 随项目保存，依据官方发布信息标注"
+  },
+  "sources/rag/corpus/classroom_knowledge/fraction-intro-unit-objectives-web.md": {
+    "source_url": "https://zy.21cnjy.com/23809030",
+    "license_note": "非官方教案的独立摘要与来源链接；不复制整篇教案，须按具体教材版本核对"
+  },
   "output/competition-delivery-20260914/04—作品方案/04—作品方案.docx": {
     "license_note": "项目自有资料；仅导入不含个人或密钥的信息"
   }

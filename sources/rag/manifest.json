@@ -84,6 +84,35 @@
     "priority": "P0"
   },
   {
+    "path": "sources/rag/corpus/classroom_knowledge/moe-math-curriculum-2022-fractions.md",
+    "title": "教育部：义务教育数学课程标准（2022年版）小学分数要求",
+    "category": "curriculum_standard",
+    "source": "中华人民共和国教育部",
+    "tags": [
+      "小学数学",
+      "分数",
+      "第二学段",
+      "P0"
+    ],
+    "priority": "P0",
+    "description": "官方课程标准第二学段分数内容要求、学业要求与教学提示；配套保存官方 PDF"
+  },
+  {
+    "path": "sources/rag/corpus/classroom_knowledge/fraction-intro-unit-objectives-web.md",
+    "title": "分数的初步认识：网络教学设计目标摘要",
+    "category": "curriculum_standard",
+    "source": "二一教育（21世纪教育网）教学设计页面，非官方标准",
+    "tags": [
+      "小学数学",
+      "分数的初步认识",
+      "课时目标",
+      "参考教案",
+      "P1"
+    ],
+    "priority": "P1",
+    "description": "人教版（2024）三年级上册网络教学设计摘要；需核实本课实际教材版本后使用"
+  },
+  {
     "path": "output/competition-delivery-20260914/04—作品方案/04—作品方案.docx",
     "title": "临客 LINK 作品方案",
     "category": "case",
