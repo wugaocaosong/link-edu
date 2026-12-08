@@ -26,7 +26,7 @@
           <section class="review-stat-grid" aria-label="评课概览">
             <button
               type="button"
-              class="review-stat review-stat--score glass"
+              class="review-stat review-stat--score glass" data-tour="review"
               @click="openStatModal('score')"
             >
               <div class="review-stat__copy">
@@ -42,7 +42,7 @@
 
             <button
               type="button"
-              class="review-stat review-stat--trend glass"
+              class="review-stat review-stat--trend glass" data-tour="growth"
               @click="openStatModal('trend')"
             >
               <div class="review-stat__copy">

@@ -11,6 +11,8 @@ class User(db.Model):
     account_status = db.Column(db.String(16), nullable=False, default='active', server_default='active')
     auth_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     password_hash = db.Column(db.String(255), nullable=False)
+    security_question = db.Column(db.String(64))
+    security_answer_hash = db.Column(db.String(255))
     name = db.Column(db.String(64), nullable=False)
     role = db.Column(db.String(32), nullable=False, default='student')
     avatar_url = db.Column(db.String(255))

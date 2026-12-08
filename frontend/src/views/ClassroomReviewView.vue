@@ -18,7 +18,7 @@ const archiveSceneElement=ref(null);
 const archivePaperOverlay=ref(null);
 const archiveOpeningSeenKey='link.archive-opening-seen.v1';
 function hasSeenArchiveOpening(){try{return localStorage.getItem(archiveOpeningSeenKey)==='true'}catch{return false}}
-const archiveAlreadyOpened=hasSeenArchiveOpening();
+const archiveAlreadyOpened=hasSeenArchiveOpening()||route.query.tour==='report';
 const archivePapersVisible=ref(archiveAlreadyOpened);
 const archiveBagDone=ref(archiveAlreadyOpened);
 const archiveVideoStarted=ref(false), archiveVideoVisible=ref(false), archiveOpeningVideo=ref(null);
@@ -134,18 +134,6 @@ async function regenerate(objection){
   } catch(e){if(!disposed)error.value=e.response?.data?.message||'评课请求未确认，请刷新状态后再决定是否重试。';}
   finally {if(!disposed)busy.value=false;}
 }
-async function deleteReport() {
-  const item = room.value;
-  if (!item?.report || busy.value || !window.confirm(`删除课堂 #${item.session_id}《${item.topic}》的评课报告？课堂记录、录像及已创建的复练任务会保留。`)) return;
-  busy.value = true;
-  error.value = '';
-  try {
-    await api.delete(`/classroom/sessions/${item.session_id}/report`, { params:{version:item.report_version} });
-    if (!disposed) await router.replace('/ai-review');
-  } catch(e) {
-    if (!disposed) error.value = e.response?.data?.message || (e.response?.status===405 ? '当前后端版本尚未加载删除接口。' : '删除未确认，请重新读取报告后再试。');
-  } finally { if (!disposed) busy.value=false; }
-}
 function printReport(){window.print();}
 let printFolds=[];
 function preparePrint(){
@@ -203,7 +191,6 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
     <template v-if="!archiveSceneOnly">
       <header class="review-masthead">
         <h1 class="sr-only">AI 评课</h1>
-        <button v-if="room?.report" type="button" class="review-button no-print" :disabled="busy || room.report_state==='running'" @click="deleteReport">删除报告</button>
         <router-link v-if="/GMQ/i.test(String(room?.topic||''))" class="review-button" :to="{path:'/ai-review',query:{demo:'gmq'}}">GMQ 试讲报告示例</router-link>
       </header>
       <p v-if="historyError" class="review-inline-alert" role="alert">{{ historyError }}</p>

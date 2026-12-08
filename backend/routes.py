@@ -6,7 +6,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from extensions import db
 from admin_models import log_event
 from models import AiFeedback, BoardMailReceipt, TrainingJournal, User
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID, uuid4
 from io import BytesIO
 from pathlib import Path
@@ -25,11 +25,13 @@ from services.training import (
     update_session,
 )
 from tenancy import personal_tenant_for, TenantMembership
+import re
 
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 dashboard_bp = Blueprint('dashboard', __name__, url_prefix='/api/dashboard')
 content_bp = Blueprint('content', __name__, url_prefix='/api')
+SECURITY_QUESTIONS = ('你的第一所学校叫什么？', '你最喜欢的老师姓什么？', '你童年居住的城市是？', '你最喜欢的书是什么？')
 
 
 def current_user():
@@ -42,29 +44,32 @@ def current_user():
 @auth_bp.post('/register')
 def register():
     data = request.get_json(silent=True) or {}
-    if not isinstance(data, dict) or any(not isinstance(data.get(k, ''), str) for k in ('account', 'password', 'name', 'role')):
+    fields = ('account', 'password', 'name', 'role', 'security_question', 'security_answer')
+    if not isinstance(data, dict) or any(not isinstance(data.get(k, ''), str) for k in fields):
         return jsonify(message='请求字段必须为文字'), 400
     account = (data.get('account') or '').strip()
     password = data.get('password') or ''
     name = (data.get('name') or '').strip()
     role = data.get('role') or 'student'
-
-    if not all(isinstance(data.get(k, ''), str) for k in ('account', 'password', 'name', 'role')):
-        return jsonify(message='注册字段必须为文字'), 400
+    security_question = (data.get('security_question') or '').strip()
+    security_answer = (data.get('security_answer') or '').strip()
     if len(account) > 64 or len(name) > 64 or len(password) > 128:
         return jsonify(message='注册字段长度超限'), 400
-    if not account or not password or not name:
-        return jsonify(message='请完整填写姓名、账号和密码'), 400
+    if not account or not password or not name or not security_question or not security_answer:
+        return jsonify(message='请填写姓名、账号、密码并设置安全问题及答案'), 400
     if len(password) < 6:
         return jsonify(message='密码至少需要 6 位'), 400
     if role not in {'student', 'teacher'}:
         return jsonify(message='角色无效'), 400
+    if security_question not in SECURITY_QUESTIONS or len(security_answer) > 128:
+        return jsonify(message='安全问题或答案格式不正确'), 400
     if User.query.filter_by(account=account).first():
         return jsonify(message='该账号已经注册，请直接登录'), 409
-
     user = User(
         account=account,
         password_hash=generate_password_hash(password),
+        security_question=security_question,
+        security_answer_hash=generate_password_hash(security_answer.casefold()),
         name=name,
         role=role,
     )
@@ -79,6 +84,28 @@ def register():
         return jsonify(message='该账号已经注册，请直接登录'), 409
     return jsonify(message='注册成功', user=user.to_dict()), 201
 
+
+@auth_bp.post('/reset-password')
+def reset_password():
+    data = request.get_json(silent=True) or {}
+    fields = ('account', 'security_question', 'security_answer', 'password')
+    if not isinstance(data, dict) or any(not isinstance(data.get(key, ''), str) for key in fields):
+        return jsonify(message='请求字段必须为文字'), 400
+    account = data['account'].strip()
+    security_question = data['security_question'].strip()
+    security_answer = data['security_answer'].strip()
+    password = data['password']
+    if not account or security_question not in SECURITY_QUESTIONS or not security_answer or len(account) > 64 or len(security_answer) > 128 or len(password) < 6 or len(password) > 128:
+        return jsonify(message='填写的信息不完整或格式不正确'), 400
+    user = User.query.filter_by(account=account, account_status='active').first()
+    if (not user or user.security_question != security_question or not user.security_answer_hash
+            or not check_password_hash(user.security_answer_hash, security_answer.casefold())):
+        return jsonify(message='账号或安全问题答案不匹配。'), 400
+    user.password_hash = generate_password_hash(password)
+    user.auth_version = (user.auth_version or 0) + 1
+    log_event('user:'+str(user.id), 'password_reset', user.id)
+    db.session.commit()
+    return jsonify(message='密码已重置，请使用新密码登录。')
 
 @auth_bp.post('/login')
 def login():

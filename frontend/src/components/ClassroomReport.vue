@@ -1,11 +1,10 @@
 <script setup>
-import { computed, ref, onBeforeUnmount, onMounted, watch, nextTick } from 'vue';
+import { computed, ref, onBeforeUnmount, watch, nextTick } from 'vue';
 import { ArrowUpRight, Focus2, ListDetails, ShieldCheck, Bulb, Photo, Refresh, Printer, Book2 } from '@vicons/tabler';
 import { api } from '../services/api';
 import { buildReview, formatReportTime as time, formatReportDate, rubricStatusLabel } from '../services/classroomReview.js';
 import { fetchRagChunk } from '../services/rag.js';
 import { eventLabel, eventText } from '../services/classroomStatus.js';
-import { getClassroomRecording } from '../services/classroomRecordingStore.js';
 import { useAuthStore } from '../stores/auth';
 import ClassroomDialog from './ClassroomDialog.vue';
 import ClassroomReplay from './ClassroomReplay.vue';
@@ -13,6 +12,7 @@ const props=defineProps({room:Object,busy:Boolean});
 const auth=useAuthStore();
 const emit=defineEmits(['regenerate','plans-created','refresh','print']);
 const view=computed(()=>buildReview(props.room));
+const rubricDetailsExpanded=ref(false);
 const activeReplayEvent=ref(null);
 function replayAt(event){
   if(!event)return;
@@ -54,8 +54,7 @@ const lessonSearchModes=computed(()=>{
     {key:'design',label:'教学设计',hint:'对照目标、活动与评价设计',query:`${topic} 教学设计 课件`},
   ].map(item=>({...item,url:`https://www.bing.com/search?q=${encodeURIComponent(item.query)}`}));
 });
-const mmAvailable=ref(false);
-onMounted(async()=>{try{const {data}=await api.get('/classroom/capabilities',{skipBusy:true});mmAvailable.value=data.mm_tba_available===true;}catch{}});
+const evidencePieHovered=ref(false);
 const linkedCoachCount=computed(()=>view.value.coachingFocuses.filter(item=>item.evidence.length).length);
 const coachDomainChart=computed(()=>{
   const domains=[
@@ -147,7 +146,6 @@ const teachingProfileSummary=computed(()=>{
   return {praise,next};
 });
 const mmEvents=computed(()=>(props.room.events||[]).filter(event=>event.type==='mm_tba_action'));
-const mmStatus=computed(()=>(props.room.events||[]).filter(event=>event.type==='mm_tba_status').at(-1)?.data);
 const mmCounts=computed(()=>mmEvents.value.reduce((counts,event)=>{const label=event.data.label;counts[label]=(counts[label]||0)+1;return counts;},{Normal:0,Writing:0,Pointing:0}));
 const mmActionStats=computed(()=>{
   const total=['Normal','Writing','Pointing'].reduce((sum,label)=>sum+(Number(mmCounts.value[label])||0),0);
@@ -158,38 +156,6 @@ const mmActionStats=computed(()=>{
   ].map(item=>({...item,percent:total?Math.round(item.count/total*100):0}));
 });
 const mmActionTotal=computed(()=>mmActionStats.value.reduce((sum,item)=>sum+item.count,0));
-const mmFilter=ref('Writing');
-const mmShown=computed(()=>mmEvents.value.filter(event=>mmFilter.value==='all'||event.data.label===mmFilter.value));
-const mmBusy=ref(false),mmMessage=ref('');
-const mmAdvice=ref(''),mmAdviceBusy=ref(false),mmAdviceError=ref('');
-let mmPoll=null;
-async function analyzeMmTba(){
-  if(mmBusy.value || mmStatus.value?.status==='running')return;
-  mmBusy.value=true;mmMessage.value='正在读取本机录像…';
-  try{
-    const recording=await getClassroomRecording(location.origin,auth.user?.id,props.room.session_id);
-    if(!recording){mmMessage.value='请先在课后录像预览中点击“保存到本机”，然后返回报告页。';return;}
-    const form=new FormData();form.append('file',recording.blob,recording.filename);
-    form.append('segments',JSON.stringify(recording.segments));
-    mmMessage.value='正在把本机录像交给本机 MM-TBA 推理服务…';
-    await api.post(`/classroom/sessions/${props.room.session_id}/mm-tba`,form,{timeout:300000,skipBusy:true});
-    mmMessage.value='已开始分析，完成后此页会更新。';emit('refresh');
-    clearInterval(mmPoll);mmPoll=setInterval(()=>emit('refresh'),5000);
-  }catch(error){mmMessage.value=error.response?.data?.message||'分析启动失败，请检查本机模型环境后重试。';}
-  finally{mmBusy.value=false;}
-}
-async function requestMmAdvice(){
-  if(mmAdviceBusy.value||!mmActionTotal.value)return;
-  mmAdviceBusy.value=true;mmAdviceError.value='';mmAdvice.value='';
-  try{
-    const samples=mmEvents.value.slice(0,12).map(event=>({label:event.data?.label,at_ms:event.at_ms}));
-    const {data}=await api.post(`/classroom/sessions/${props.room.session_id}/mm-tba-advice`,
-      {counts:mmCounts.value,samples},{timeout:60000,skipBusy:true});
-    mmAdvice.value=data.advice;
-  }catch(error){mmAdviceError.value=error.response?.data?.message||'AI 建议生成失败，请稍后重试。';}
-  finally{mmAdviceBusy.value=false;}
-}
-watch(mmStatus,status=>{if(status?.status==='completed'||status?.status==='failed'){clearInterval(mmPoll);mmPoll=null;mmMessage.value=status.message||'';}});
 function behaviorEvents(segment){return view.value.events.filter(event=>segment.event_ids?.includes(event.id));}
 function evidenceExplanation(event){
   const text=eventText(event);
@@ -268,7 +234,7 @@ async function showImage(event){
 }
 function releaseImage(){imageRequest++;if(image.value)URL.revokeObjectURL(image.value);image.value='';}
 watch(imageOpen,open=>{if(!open)releaseImage();});
-onBeforeUnmount(()=>{releaseImage();clearInterval(mmPoll);});
+onBeforeUnmount(releaseImage);
 function regenerate(){
   if(!props.busy && window.confirm('将使用本节已保存的课堂记录，按 LINK 12 项量规调用 AI 重新评课，并更新当前报告。此操作会消耗授课额度。确认继续？'))emit('regenerate',objection.value.trim());
 }
@@ -294,7 +260,7 @@ function regenerate(){
     <div v-if="view.hasReport" class="report-workspace">
       <div class="report-main-column">
       <section class="review-panel report-video-panel" aria-labelledby="report-video-heading">
-        <ClassroomReplay :room="room" :event="activeReplayEvent" recording-title="本节课堂录像" />
+        <ClassroomReplay :room="room" :event="activeReplayEvent" :recording-src="Number(room.session_id)===7?'/assets/classroom-recordings/session-7/V01.webm':undefined" recording-title="本节课堂录像" />
       </section>
       <section v-if="view.hasReport" class="review-panel report-evidence-visuals" aria-labelledby="evidence-visuals-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">EVIDENCE IN PICTURES</p><h2 id="evidence-visuals-heading">课堂记录可视化</h2></div><span>按本节已保存记录统计</span></div>
@@ -302,7 +268,7 @@ function regenerate(){
           <section class="report-evidence-chart" aria-labelledby="evidence-mix-heading">
             <div><h3 id="evidence-mix-heading">记录类型构成</h3><p>各类已保存课堂事件数量</p></div>
             <div class="report-evidence-donut-layout">
-              <div class="report-evidence-donut" :class="{'is-empty':!evidenceMix.total}" :style="evidenceMix.style" role="img" :aria-label="`共${evidenceMix.total}条记录：${evidenceMix.rows.map(row=>`${row.label}${row.count}条`).join('，')}`"><div><strong>{{evidenceMix.total}}</strong><span>条记录</span></div></div>
+              <div class="report-evidence-donut" :class="{'is-empty':!evidenceMix.total,'is-open':evidencePieHovered}" :style="evidenceMix.style" role="img" :aria-label="`共${evidenceMix.total}条记录：${evidenceMix.rows.map(row=>`${row.label}${row.count}条`).join('，')}`" @pointerenter="evidencePieHovered=true" @pointerleave="evidencePieHovered=false"><div><strong>{{evidenceMix.total}}</strong><span>条记录</span></div></div>
               <ul class="report-evidence-legend"><li v-for="item in evidenceMix.rows" :key="item.key"><span :style="{background:item.color}"/><b>{{item.label}}</b><small>{{item.count}} 条 · {{item.share}}%</small></li></ul>
             </div>
             <small class="report-evidence-chart__note">模拟学生发言与播放记录分开展示；事件数量不代表教学质量。</small>
@@ -367,18 +333,21 @@ function regenerate(){
         </div>
         <p class="review-caption">图表展示报告建议条目和被引用的记录数量，不是教学表现分数；点击左侧建议卡片可查看原始课堂证据。</p>
       </section>
-      <details v-if="view.rubric" class="review-panel report-rubric report-rubric-fold">
-        <summary class="report-section-title"><div><p class="review-eyebrow">LINK RUBRIC · V0.2</p><h2 id="rubric-heading">查看 12 项详细评分与依据</h2></div><span>覆盖 {{view.rubric.coverage_pct||0}}% · 展开查看</span></summary>
-        <div class="report-rubric-fold__content">
-        <div class="report-section-title"><div><p class="review-eyebrow">LINK RUBRIC · V0.2</p><h2>12 项课堂量规</h2></div><span>1–5 分 · 覆盖 {{view.rubric.coverage_pct||0}}%</span></div>
+      <section v-if="view.rubric" class="review-panel report-rubric">
+        <div class="report-section-title"><div><p class="review-eyebrow">LINK RUBRIC · V0.2</p><h2 id="rubric-heading">12 项课堂量规</h2></div><span>1–5 分 · 覆盖 {{view.rubric.coverage_pct||0}}%</span></div>
         <div class="rubric-overall">
           <div><small>已评分项目加权结果</small><strong>{{view.rubric.overall_score==null?'—':Math.round(view.rubric.overall_score)}}</strong><span v-if="view.rubric.overall_score!=null">/100</span></div>
           <p>{{view.rubric.notice||'分数依据已引用的课堂证据计算。'}} 未评分项不按 0 分处理；请结合覆盖率与逐项证据阅读。</p>
         </div>
-        <div class="rubric-domain-grid">
-          <article v-for="group in rubricGroups" :key="group.key" class="rubric-domain-card">
-            <header><div><h3>{{group.label}}</h3><small>权重 {{group.weight}}% · 覆盖 {{group.scored_weight}}%</small></div><strong>{{group.score==null?'—':group.score}}<small>/5</small></strong></header>
+        <div class="rubric-details-toggle">
+          <span>四个评分维度与 12 项明细默认收起</span>
+          <button type="button" class="review-button" :aria-expanded="rubricDetailsExpanded" aria-controls="rubric-domain-grid" @click="rubricDetailsExpanded=!rubricDetailsExpanded">{{rubricDetailsExpanded?'收起评分明细':'展开评分明细'}}<span aria-hidden="true">{{rubricDetailsExpanded?'−':'＋'}}</span></button>
+        </div>
+        <div v-if="rubricDetailsExpanded" id="rubric-domain-grid" class="rubric-domain-grid">
+          <details v-for="group in rubricGroups" :key="group.key" class="rubric-domain-card">
+            <summary class="rubric-domain-summary"><header><div><h3>{{group.label}}</h3><small>权重 {{group.weight}}% · 覆盖 {{group.scored_weight}}%</small></div><strong>{{group.score==null?'—':group.score}}<small>/5</small></strong></header>
             <div class="rubric-domain-track"><i :style="{width:group.score==null?'0%':`${group.score/5*100}%`}" /></div>
+            </summary>
             <div class="rubric-item-list">
               <details v-for="item in group.items" :key="item.key" class="rubric-item" :class="`status-${item.status}`">
                 <summary><span class="rubric-item-key">{{item.key}}</span><span class="rubric-item-name">{{item.label}} <small>{{item.weight}}%</small></span><span class="rubric-item-status">{{rubricStatusLabel(item.status)}}</span><b>{{item.score==null?'—':item.score}}</b></summary>
@@ -387,18 +356,13 @@ function regenerate(){
                 </div>
               </details>
             </div>
-          </article>
+          </details>
         </div>
-        <p class="review-caption">这是 LINK 操作性量规试评，不是 CLASS 正式评分或经信效度验证的标准化测验。MM‑TBA 动作类别不单独计分。</p>
-        </div>
-      </details>
-      <details v-else-if="view.hasReport" class="review-panel report-rubric report-rubric--legacy report-rubric-fold">
-        <summary class="report-section-title"><div><p class="review-eyebrow">LINK RUBRIC · V0.2</p><h2>查看 12 项详细评分</h2></div><span>历史报告 · 展开查看</span></summary>
-        <div class="report-rubric-fold__content">
-        <div class="report-section-title"><div><p class="review-eyebrow">LINK RUBRIC · V0.2</p><h2>12 项课堂量规</h2></div><span>历史报告</span></div>
+      </section>
+      <section v-else-if="view.hasReport" class="review-panel report-rubric report-rubric--legacy">
+        <div class="report-section-title"><div><p class="review-eyebrow">LINK RUBRIC · V0.2</p><h2 id="rubric-heading">12 项课堂量规</h2></div><span>历史报告</span></div>
         <p>这份报告生成时尚未使用 12 项评分锚点。原有观察建议和课堂证据已保留；点击页面下方“重新评课”后，系统会按新量规生成逐项结果。</p>
-        </div>
-      </details>
+      </section>
       <section v-if="view.hasReport" class="review-panel report-teaching-profile" aria-labelledby="teaching-profile-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">TEACHING PROFILE</p><h2 id="teaching-profile-heading">本节授课特点</h2></div><span>依据本节记录归纳</span></div>
         <p class="report-teaching-profile__summary"><span class="report-teaching-profile__positive-label">做得好的地方：</span><span class="report-teaching-profile__positive">{{teachingProfileSummary.praise}}</span><span class="report-teaching-profile__improvement-label">可以改进的地方：</span><span>{{teachingProfileSummary.next}}</span></p>
@@ -465,19 +429,6 @@ function regenerate(){
           </div>
         </template>
       </section>
-    <section v-if="room.state==='ended' && mmAvailable" class="review-panel" aria-labelledby="mm-tba-heading">
-      <div class="report-section-title"><div><p class="review-eyebrow">MM-TBA</p><h2 id="mm-tba-heading">录像动作分析</h2></div><span>SlowFast ACRN · 需回看核对</span></div>
-      <p class="review-caption">分析已保存到当前浏览器的课堂录像。点击后录像会传到本机后端运行 MM-TBA；临时录像在分析结束后删除。Normal 是模型的动作类别，不表示表情正常。标签不是教学评分。</p>
-      <button v-if="mmStatus?.status!=='completed'" type="button" class="review-button no-print" :disabled="mmBusy||mmStatus?.status==='running'" @click="analyzeMmTba">{{mmBusy?'准备中…':mmStatus?.status==='running'?'分析中…':'用 MM-TBA 分析本机录像'}}</button>
-      <p v-if="mmMessage||mmStatus?.message" role="status">{{mmMessage||mmStatus?.message}}</p>
-      <p v-if="mmEvents.length">动作采样：Normal {{mmCounts.Normal}} · Writing {{mmCounts.Writing}} · Pointing {{mmCounts.Pointing}}。每条保留置信度与录像时间点；若要让 AI 教练建议参考这些动作线索，可在分析完成后重新生成报告。</p>
-      <button v-if="mmActionTotal" type="button" class="review-button no-print" :disabled="mmAdviceBusy" @click="requestMmAdvice">{{mmAdviceBusy?'AI 正在整理建议…':'单独生成 AI 动作建议'}}</button>
-      <p v-if="mmAdvice" class="mm-advice-result"><strong>AI 动作建议</strong>{{mmAdvice}}<small>仅供录像复核参考；动作分类本身不代表教学质量评分。</small></p>
-      <p v-if="mmAdviceError" class="review-inline-alert" role="alert">{{mmAdviceError}}</p>
-      <label v-if="mmEvents.length">查看类别 <select v-model="mmFilter"><option value="Writing">Writing · 书写</option><option value="Pointing">Pointing · 指向</option><option value="Normal">Normal · 其他常态动作</option><option value="all">全部</option></select></label>
-      <ol v-if="mmShown.length" class="behavior-list"><li v-for="event in mmShown.slice(0,60)" :key="event.id"><time>{{time(event.at_ms)}}</time><strong>{{event.data.label}}</strong><p>置信度 {{Number(event.data.confidence).toFixed(3)}} · 模型预测，需回看确认</p><button type="button" class="review-button no-print" @click="showEvidence([event],event.data.label+' · 原始录像')">回看录像</button></li></ol>
-      <p v-if="mmShown.length>60" class="review-caption">当前类别只展示前60条；全部结果保存在课堂事件中。</p>
-    </section>
     <section class="review-panel report-behaviors" aria-labelledby="behavior-heading">
       <div class="report-section-title"><div><p class="review-eyebrow">BEHAVIOR TRACE</p><h2 id="behavior-heading"><ListDetails aria-hidden="true" />可回放的教学行为</h2></div><span>规则识别 · 不代表教学质量评分</span></div>
       <p class="review-caption">只展示能关联到原始课堂事件的片段。云端画面每15秒最多采样一帧，动作线索只代表采样瞬间；面部只描述可见外观，不判断情绪或正常与否。点击证据可定位本机录像。</p>
@@ -524,7 +475,7 @@ function regenerate(){
         <p v-for="note in motion.limitations" :key="note">{{ note }}</p>
       </details>
     </section>
-    <section v-if="view.hasReport" class="review-panel" aria-labelledby="practice-heading">
+    <section v-if="view.hasReport" class="review-panel report-practice-section" aria-labelledby="practice-heading">
       <div class="report-section-title"><div><p class="review-eyebrow">NEXT PRACTICE</p><h2 id="practice-heading"><Bulb aria-hidden="true" />带着目标再练一次</h2></div><span>同一情境 · 同一行为识别规则</span></div>
       <p class="review-caption">任务关联已保存的观察主题与课堂事件。复练只核对目标行为是否被记录，不把次数解释为教学质量或能力分数。</p>
       <p v-if="practiceError" class="review-inline-alert" role="alert">{{ practiceError }}</p>

@@ -17,6 +17,7 @@ onMounted(() => {
 })
 const hovered = ref(null), failed = ref(false), uid = useId().replace(/[^a-z0-9]/gi,'')
 const enabled = id => props.available.includes(id)
+const guideSkillId = computed(() => DESK_SKILLS.filter(skill => enabled(skill.id)).sort((a,b) => (a.x-50)**2+(a.y-50)**2-(b.x-50)**2-(b.y-50)**2)[0]?.id)
 const illuminated = computed(() => hovered.value || props.selected)
 const select = id => { if (enabled(id)) { root.value.querySelector('[data-skill="'+id+'"]').focus(); emit('select', id) } }
 function move(event, index) {
@@ -36,7 +37,7 @@ function move(event, index) {
       <defs><filter :id="`${uid}-glow`"><feGaussianBlur stdDeviation="2" /></filter>
         <clipPath v-for="skill in DESK_SKILLS" :id="`${uid}-${skill.id}`" :key="skill.id"><polygon :points="skill.points" /></clipPath>
       </defs>
-      <g v-for="skill in DESK_SKILLS" :key="skill.id" :class="{ 'is-lit': illuminated === skill.id && enabled(skill.id), 'is-disabled': !enabled(skill.id) }">
+      <g v-for="skill in DESK_SKILLS" :key="skill.id" :data-tour-object="skill.id===guideSkillId?'true':undefined" :class="{ 'is-lit': illuminated === skill.id && enabled(skill.id), 'is-disabled': !enabled(skill.id) }">
         <image class="desk-object-light" href="/assets/desk/prep-desk.png" width="1000" height="563" :clip-path="`url(#${uid}-${skill.id})`" />
         <polygon class="desk-object-halo" :points="skill.points" :filter="`url(#${uid}-glow)`" />
         <polygon class="desk-object-edge" :points="skill.points" />
@@ -44,7 +45,7 @@ function move(event, index) {
       </g>
     </svg>
     <div class="course-desk__labels" role="group" aria-label="选择教学技能">
-      <button v-for="(skill,i) in DESK_SKILLS" :key="skill.id" :data-skill="skill.id" type="button" :style="{'--x':`${skill.x}%`, '--y':`${skill.y}%`}" :class="{'is-selected':selected === skill.id}" :disabled="!enabled(skill.id)" :aria-pressed="selected === skill.id" :aria-label="`${skill.label} · ${skill.object}${enabled(skill.id) ? '' : '（暂无匹配课程）'}`" @focus="hovered = skill.id" @blur="hovered = null" @pointerenter="hovered = skill.id" @pointerleave="hovered = null" @keydown="move($event, i)" @click="select(skill.id)">{{ skill.label }}</button>
+      <button v-for="(skill,i) in DESK_SKILLS" :key="skill.id" :data-skill="skill.id" :data-tour="skill.id===guideSkillId?'courses':undefined" type="button" :style="{'--x':`${skill.x}%`, '--y':`${skill.y}%`}" :class="{'is-selected':selected === skill.id}" :disabled="!enabled(skill.id)" :aria-pressed="selected === skill.id" :aria-label="`${skill.label} · ${skill.object}${enabled(skill.id) ? '' : '（暂无匹配课程）'}`" @focus="hovered = skill.id" @blur="hovered = null" @pointerenter="hovered = skill.id" @pointerleave="hovered = null" @keydown="move($event, i)" @click="select(skill.id)">{{ skill.label }}</button>
     </div>
     </div>
     <nav class="desk-directions" aria-label="办公桌方向导航">

@@ -10,7 +10,12 @@ const currentTime=ref(0),dragging=ref(false),isPlaying=ref(false),muted=ref(fals
 const playbackRates=[0.75,1,1.25,1.5,2];
 let revision=0,dragPointerId=null;
 const isDemo=computed(()=>props.room?.report?.demo===true);
-const duration=computed(()=>record.value?.static?PROJECT_VIDEO_DURATION_MS:(videoDuration.value||record.value?.durationMs||0));
+const referenceLesson=computed(()=>({
+  title:'《初步认识分数：几分之一》参考课例',
+  sourceUrl:'https://www.bilibili.com/video/BV11ju16hEXr/',
+  embedUrl:'https://player.bilibili.com/player.html?bvid=BV11ju16hEXr&page=1&autoplay=0&danmaku=0',
+}));
+const duration=computed(()=>record.value?.static?(videoDuration.value||record.value?.durationMs||PROJECT_VIDEO_DURATION_MS):(videoDuration.value||record.value?.durationMs||0));
 const markers=computed(()=>{
   const span=duration.value;
   if(!span)return [];
@@ -165,6 +170,16 @@ onBeforeUnmount(()=>{revision++;release();});
         </div>
       </div>
     </div>
+    <div v-else-if="!loading&&!url&&referenceLesson" class="replay-reference-lesson">
+      <div class="replay-reference-lesson__info">
+        <span>{{ referenceLesson.title }}</span>
+        <small>公开课参考视频 · 不是本节课堂的原始录像</small>
+        <a :href="referenceLesson.sourceUrl" target="_blank" rel="noopener noreferrer">打开视频来源 ↗</a>
+      </div>
+      <div class="replay-reference-lesson__player">
+        <iframe :src="referenceLesson.embedUrl" :title="referenceLesson.title" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen />
+      </div>
+    </div>
     <p v-else-if="!loading&&!url">本节暂无可用录像。请在录课结束后确认视频已保存到服务器。</p>
     <p v-if="record?.cloud">录像已保存到服务器，可在登录后跨设备回看和下载。</p>
     <button v-if="!loading && !record?.demo && !record?.static" type="button" @click="load">重新读取录像</button>
@@ -178,6 +193,13 @@ onBeforeUnmount(()=>{revision++;release();});
 <style scoped>
 .replay-video-shell{position:relative;overflow:hidden;border-radius:8px;background:#08090c}.replay-video-shell video{display:block;width:100%;max-height:45vh;background:#08090c;object-fit:contain}.replay-player-controls{position:absolute;right:0;bottom:0;left:0;padding:30px 18px 12px;background:linear-gradient(transparent,#050608ed);color:#fff}.replay-controls-top{display:flex;align-items:center;gap:12px;min-height:32px;margin-bottom:7px}.replay-control-button{display:grid;place-items:center;min-width:30px;height:30px;padding:0;border:0;color:#fff;font-size:13px}.replay-play-button{font-size:18px}.replay-pause-glyph{display:flex;gap:4px;width:13px;height:16px}.replay-pause-glyph i{display:block;width:4px;height:100%;border-radius:1px;background:#fff}.replay-play-glyph{width:0;height:0;margin-left:3px;border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:12px solid #fff}.replay-control-time{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.replay-controls-spacer{flex:1}.replay-fullscreen-button{font-size:23px}.replay-speed-control{position:relative}.replay-speed-button{min-width:38px;font-variant-numeric:tabular-nums}.replay-speed-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;display:grid;min-width:82px;gap:2px;padding:5px;border:1px solid #ffffff30;border-radius:9px;background:#11141bea;box-shadow:0 8px 24px #0009;backdrop-filter:blur(12px)}.replay-speed-menu button{width:100%;padding:6px 10px;border:0;border-radius:6px;color:#fff;text-align:center;font-size:12px}.replay-speed-menu button:hover,.replay-speed-menu button.is-selected{background:#ffffff20;color:#ffc18a}.replay-volume{width:78px;height:4px;accent-color:#fff}.replay-track-wrap{position:relative;height:24px;display:flex;align-items:center}.replay-track{position:relative;width:100%;height:4px;border-radius:6px;background:#ffffff75;outline:none;pointer-events:none}.replay-track:focus-visible{box-shadow:0 0 0 3px #d6a4ff}.replay-track-fill{position:absolute;inset:0 auto 0 0;height:100%;border-radius:inherit;background:#fff;pointer-events:none}.replay-track-thumb{position:absolute;top:50%;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 1px 6px #0008;pointer-events:none}.replay-track-thumb.is-dragging{transform:translate(-50%,-50%) scale(1.2)}.replay-native-seek{position:absolute;inset:0;z-index:1;width:100%;height:24px;margin:0;opacity:0;cursor:ew-resize;touch-action:none}.replay-native-seek::-webkit-slider-thumb{appearance:none;width:24px;height:24px}.replay-native-seek::-moz-range-thumb{width:24px;height:24px;border:0}.replay-marker{position:absolute;z-index:2;top:50%;width:9px;height:9px;padding:0;transform:translate(-50%,-50%);border:2px solid #111;background:#ffad6a;border-radius:50%;box-shadow:0 0 0 1px #ffad6a;cursor:pointer}.replay-marker:hover{transform:translate(-50%,-50%) scale(1.4);background:#fff}.replay-video-shell:fullscreen{width:100vw;height:100vh;display:grid;place-items:center;border-radius:0}.replay-video-shell:fullscreen video{width:100%;height:100%;max-height:none}.replay-video-shell:fullscreen .replay-player-controls{padding-bottom:20px}.classroom-replay{margin-bottom:1rem}button{color:inherit;background:transparent;border:1px solid var(--line);padding:.5rem .75rem;border-radius:8px;cursor:pointer}li{margin:.5rem 0}summary{cursor:pointer;margin:1rem 0}
 .replay-title{margin:0;padding:14px 16px 9px;font-size:clamp(18px,2cqi,25px);line-height:1.25;}
+.replay-reference-lesson{display:grid;grid-template-columns:minmax(190px,.7fr) minmax(0,1.5fr);gap:16px;align-items:center;margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface,#fff) 78%,transparent);}
+.replay-reference-lesson__info{display:grid;gap:8px;align-content:center;line-height:1.5;}
+.replay-reference-lesson__info strong{font-size:15px;}
+.replay-reference-lesson__info small{color:var(--muted,#75685b);}
+.replay-reference-lesson__info a{width:max-content;color:var(--accent,#a94f27);font-size:13px;}
+.replay-reference-lesson__player{overflow:hidden;aspect-ratio:16/9;border-radius:9px;background:#08090c;}
+.replay-reference-lesson__player iframe{display:block;width:100%;height:100%;border:0;}
 .replay-video-shell video{width:100%;height:100%;max-height:none;object-fit:contain;}
 .replay-player-controls{padding:clamp(11px,2.5cqi,30px) clamp(10px,1.8cqi,18px) clamp(8px,1.2cqi,12px);}
 .replay-controls-top{gap:clamp(4px,1.2cqi,12px);min-height:clamp(28px,3.2cqi,32px);margin-bottom:clamp(4px,1cqi,7px);}
@@ -185,5 +207,6 @@ onBeforeUnmount(()=>{revision++;release();});
 .replay-volume{width:clamp(42px,8cqi,78px);}
 .replay-control-time{font-size:clamp(10px,1.2cqi,12px);}
 .replay-track-wrap,.replay-native-seek{height:clamp(22px,2.4cqi,24px);}
+@media(max-width:640px){.replay-reference-lesson{grid-template-columns:1fr;gap:10px;}}
 @media(max-width:520px){.replay-player-controls{padding-right:9px;padding-left:9px;}.replay-controls-top{gap:3px;}.replay-volume{width:42px;}.replay-control-button{min-width:25px;}.replay-control-time{font-size:10px;}}
 </style>

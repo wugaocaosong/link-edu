@@ -227,22 +227,15 @@ html[data-ui-theme] .app-shell:not(.protected-shell) .workspace:has(.resource-pa
   }
 }
 
-/* One working surface; the five tabs keep every setting reachable on short screens. */
+/* Settings stay directly visible in one scrollable working surface. */
 html[data-ui-version=studio] .app-shell.account-shell .workspace .profile-page--settings {
-  display:flex;flex-direction:column;align-items:stretch;padding:clamp(60px,11vh,100px) clamp(12px,8vw,130px) 20px;overflow:hidden;
+  display:flex;flex-direction:column;align-items:stretch;padding:clamp(60px,11vh,100px) clamp(12px,8vw,130px) 20px;overflow:auto;
 }
-html[data-ui-version=studio] .account-shell .profile-page--settings > .page-scroll {display:flex;flex-direction:column;min-height:0;overflow:hidden;height:auto;padding:4px;}
-html[data-ui-version=studio] .profile-page--settings .settings-stack {display:block;width:min(100%,820px);margin:0 auto;min-height:0;}
-.workshop-tabs {display:flex;gap:5px;flex-wrap:wrap;margin:0 0 9px;}
-.workshop-tabs button {border:1px solid #bda88a;border-radius:7px;color:#483626;background:#fff2dc;padding:7px 14px;cursor:pointer;}
-.workshop-tabs button[aria-pressed=true] {background:#5c4231;color:white;}
-html[data-ui-version=studio] .settings-stack .settings-block {display:none;margin:0;}
-html[data-ui-version=studio] .settings-stack:is([data-section=appearance]) .appearance-settings,
-html[data-ui-version=studio] .settings-stack[data-section=guide] .settings-guide,
-html[data-ui-version=studio] .settings-stack[data-section=display] .settings-display,
-html[data-ui-version=studio] .settings-stack[data-section=account] .settings-account,
-html[data-ui-version=studio] .settings-stack[data-section=data] .settings-data {display:block;}
-@media(max-width:700px),(max-height:600px){.profile-page--settings .theme-options{grid-template-columns:1fr 1fr;gap:6px;}.profile-page--settings .theme-swatch{display:none;}.profile-page--settings .theme-option{padding:9px;}.workshop-tabs button{padding:5px 8px;}}
+html[data-ui-version=studio] .account-shell .profile-page--settings > .page-scroll {display:block;flex:1;min-height:0;overflow:auto;height:auto;padding:4px;}
+html[data-ui-version=studio] .profile-page--settings .settings-stack {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(100%,1040px);margin:0 auto;min-height:0;}
+html[data-ui-version=studio] .profile-page--settings .settings-block {display:block;margin:0;}
+html[data-ui-version=studio] .profile-page--settings .appearance-settings {grid-column:1/-1;}
+@media(max-width:700px),(max-height:600px){html[data-ui-version=studio] .profile-page--settings .settings-stack{grid-template-columns:1fr;}.profile-page--settings .theme-options{grid-template-columns:1fr 1fr;gap:6px;}.profile-page--settings .theme-swatch{display:none;}.profile-page--settings .theme-option{padding:9px;}}
 /* The shelf illustration extends behind the controls and the cards. */
 html[data-ui-theme] .app-shell:not(.protected-shell) .workspace:has(.resource-page) {
   height:100dvh;margin:0;border:0;border-radius:0;background:#78563c;

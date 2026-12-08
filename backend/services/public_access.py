@@ -90,10 +90,12 @@ def install_policy(app):
             maximum, period = 5, 3600
         elif endpoint == 'auth.login':
             maximum, period = 20, 600
+        elif endpoint == 'auth.reset_password':
+            maximum, period = 8, 600
         else:
             maximum, period = 30, 60
         identity = request.remote_addr or 'unknown'
-        if endpoint not in ('auth.register', 'auth.login'):
+        if endpoint not in ('auth.register', 'auth.login', 'auth.reset_password'):
             verify_jwt_in_request(optional=True)
             identity = get_jwt_identity() or identity
         key = (endpoint, identity)

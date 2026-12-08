@@ -132,29 +132,67 @@
       </header>
 
       <div class="login-shell">
-        <div ref="loginCard" class="login-card" :class="{ 'is-register': authMode === 'register' }">
+        <section class="login-experience" aria-label="LINK 平台栏目介绍" aria-roledescription="carousel">
+          <Transition name="login-slide">
+            <article :key="loginSlides[activeLoginSlide].id" class="login-experience-slide">
+              <img class="login-experience-image" :src="loginSlides[activeLoginSlide].image" :alt="loginSlides[activeLoginSlide].alt" :fetchpriority="activeLoginSlide===0?'high':'auto'" />
+              <div class="login-experience-shade" aria-hidden="true"></div>
+              <div class="login-experience-top"><img src="/assets/brand-icon.png" alt="" /><span>临客 LINK</span><small>{{ String(activeLoginSlide+1).padStart(2,'0') }} / {{ String(loginSlides.length).padStart(2,'0') }}</small></div>
+              <div class="login-experience-copy">
+                <p>{{ loginSlides[activeLoginSlide].eyebrow }}</p>
+                <h2>{{ loginSlides[activeLoginSlide].title }}</h2>
+                <span>{{ loginSlides[activeLoginSlide].description }}</span>
+              </div>
+            </article>
+          </Transition>
+          <div class="login-experience-controls" aria-label="切换栏目画面">
+            <div class="login-experience-dots">
+              <button v-for="(slide,index) in loginSlides" :key="slide.id" type="button" :class="{'is-active':activeLoginSlide===index}" :aria-label="`显示${slide.label}`" :aria-current="activeLoginSlide===index?'true':undefined" @click="setLoginSlide(index)"></button>
+            </div>
+            <div class="login-experience-arrows">
+              <button type="button" aria-label="上一张" @click="stepLoginSlide(-1)">‹</button>
+              <button type="button" aria-label="下一张" @click="stepLoginSlide(1)">›</button>
+            </div>
+          </div>
+        </section>
+        <div ref="loginCard" class="login-card" :class="{ 'is-register': authMode === 'register' || resetOpen }">
           <div class="login-card-shine" aria-hidden="true"></div>
           <div class="login-card-noise" aria-hidden="true"></div>
           <div class="login-card-inner">
           <div class="login-card-head">
             <img class="login-card-logo" src="/assets/brand-icon.png" alt="" width="28" height="28" draggable="false" />
-            <h1>{{ authMode === 'login' ? '欢迎回来！' : '创建账号' }}</h1>
+            <h1>{{ resetOpen ? '重置密码' : authMode === 'login' ? '欢迎回来！' : '创建账号' }}</h1>
 
           </div>
 
-          <div class="roles">
+          <div v-if="!resetOpen" class="roles">
             <button type="button" :class="{ active: role === 'student' }" @click="selectRole('student', $event)">师范生</button>
             <button type="button" :class="{ active: role === 'teacher' }" @click="selectRole('teacher', $event)">指导教师</button>
           </div>
 
-          <form class="login-form" @submit.prevent="submit">
+          <form class="login-form" @submit.prevent="resetOpen ? resetPassword() : submit()">
+            <template v-if="resetOpen">
+              <p class="password-reset-hint">使用注册时设置的安全问题验证身份。</p>
+              <label class="login-field"><span>账号</span><input v-model="resetAccount" autocomplete="username" placeholder="请输入注册账号" required /></label>
+              <label class="login-field"><span>安全问题</span><select v-model="resetQuestion" required><option value="" disabled>请选择注册时设置的问题</option><option v-for="question in securityQuestions" :key="question" :value="question">{{ question }}</option></select></label>
+              <label class="login-field"><span>安全问题答案</span><input v-model="resetAnswer" autocomplete="off" placeholder="请输入注册时设置的答案" required /></label>
+              <label class="login-field"><span>新密码</span><input v-model="resetNewPassword" type="password" autocomplete="new-password" minlength="6" placeholder="至少 6 位" required /></label>
+              <label class="login-field"><span>确认新密码</span><input v-model="resetConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="再次输入新密码" required /></label>
+              <p v-if="resetError" class="error" role="alert">{{ resetError }}</p>
+              <p v-if="resetMessage" class="success" role="status">{{ resetMessage }}</p>
+            </template>
+            <template v-else>
             <label v-if="authMode === 'register'" class="login-field">
               <span>姓名</span>
               <input v-model="name" type="text" autocomplete="name" placeholder="请输入真实姓名" />
             </label>
+            <template v-if="authMode === 'register'">
+              <label class="login-field"><span>安全问题</span><select v-model="securityQuestion"><option value="" disabled>请选择安全问题</option><option v-for="question in securityQuestions" :key="question" :value="question">{{ question }}</option></select></label>
+              <label class="login-field"><span>安全问题答案</span><input v-model="securityAnswer" type="text" autocomplete="off" placeholder="请牢记答案，用于找回密码" /></label>
+            </template>
             <label class="login-field">
-              <span>{{ authMode === 'login' ? '账号' : '手机号 / 学号' }}</span>
-              <input v-model="account" type="text" autocomplete="username" placeholder="请输入手机号或学号" />
+              <span>{{ authMode === 'login' ? '账号' : role === 'teacher' ? '工号' : '学号' }}</span>
+              <input v-model="account" type="text" autocomplete="username" :placeholder="authMode === 'login' ? '请输入手机号、学号或工号' : role === 'teacher' ? '请输入教师工号' : '请输入师范生学号'" />
             </label>
             <label class="login-field">
               <span>密码</span>
@@ -164,18 +202,20 @@
               <span>确认密码</span>
               <input v-model="confirmPassword" type="password" autocomplete="new-password" placeholder="请再次输入密码" />
             </label>
+            </template>
+            <button class="login-submit motion-control" type="submit" :disabled="resetOpen ? resetLoading : loading">
+              {{ resetOpen ? resetLoading ? '正在验证…' : '验证并重置密码' : buttonLabel }}
+            </button>
           </form>
 
-          <div v-if="authMode === 'login'" class="form-row">
+          <div v-if="authMode === 'login' && !resetOpen" class="form-row">
             <a href="#" @click.prevent="showForgotPassword">忘记密码？</a>
           </div>
 
-          <button class="login-submit motion-control" type="button" :disabled="loading" @click="submit">
-            {{ buttonLabel }}
-          </button>
-
-
-          <p class="register">
+          <p v-if="resetOpen" class="register">
+            想起密码了？<a href="#" @click.prevent="closePasswordReset">返回登录</a>
+          </p>
+          <p v-else class="register">
             {{ authMode === 'login' ? '还没有账号？' : '已经有账号了？' }}
             <a href="#" @click.prevent="switchMode">{{ authMode === 'login' ? '注册' : '返回登录' }}</a>
           </p>
@@ -190,7 +230,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -198,6 +238,7 @@ import BrandMark from '../components/BrandMark.vue'
 import DepthText from '../components/DepthText.vue'
 import LiquidEther from '../components/fx/LiquidEther.vue'
 import { useAuthStore } from '../stores/auth'
+import { api } from '../services/api'
 import { authErrorMessage, validateAuthForm } from '../utils/authValidation'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -208,6 +249,14 @@ const hero = ref(null)
 const heroMedia = ref(null)
 const loginSection = ref(null)
 const loginCard = ref(null)
+const activeLoginSlide = ref(0)
+const loginSlides = [
+  {id:'classroom',label:'模拟课堂',eyebrow:'MICROTEACHING STUDIO',title:'先和学生练一遍，再走上讲台。',description:'三个不同性格的模拟学生，陪你练习提问、回应与课堂调整。',image:'/assets/warm-studio/classroom.png',alt:'LINK 模拟课堂栏目：温暖明亮的教室场景'},
+  {id:'review',label:'AI 评课',eyebrow:'EVIDENCE-BASED FEEDBACK',title:'让每一条建议，都能回到课堂证据。',description:'结合试讲评分标准与训练模型，复盘表现并找到下一步练习方向。',image:'/assets/archive-reports-scene.png',alt:'LINK 评课报告栏目：课堂报告档案场景'},
+  {id:'resources',label:'课程资源',eyebrow:'COURSES & RESOURCES',title:'把教学知识，变成可以练习的技能。',description:'浏览课程、教案与教学材料，为每次试讲做好准备。',image:'/assets/warm-studio/study.png',alt:'LINK 课程与资源栏目：书架和学习笔记场景'},
+  {id:'growth',label:'成长档案',eyebrow:'YOUR TEACHING JOURNEY',title:'看见每一次练习留下的成长。',description:'保存试讲与评价记录，回看过程，持续完善教学实践。',image:'/assets/growth-archive-desk-scene.webp',alt:'LINK 成长档案栏目：个人成长档案桌面场景'},
+]
+let loginSlideTimer = null
 const loginVideo = ref(null)
 const loginBg = ref(null)
 const loginHaze = ref(null)
@@ -223,6 +272,18 @@ const adminLoginUrl = import.meta.env.VITE_ADMIN_LOGIN_URL || (localSite ? 'http
 const account = ref('')
 const password = ref('')
 const confirmPassword = ref('')
+const securityQuestions = ['你的第一所学校叫什么？', '你最喜欢的老师姓什么？', '你童年居住的城市是？', '你最喜欢的书是什么？']
+const securityQuestion = ref('')
+const securityAnswer = ref('')
+const resetOpen = ref(false)
+const resetAccount = ref('')
+const resetQuestion = ref('')
+const resetAnswer = ref('')
+const resetNewPassword = ref('')
+const resetConfirmPassword = ref('')
+const resetLoading = ref(false)
+const resetError = ref('')
+const resetMessage = ref('')
 const loading = ref(false)
 const error = ref('')
 const success = ref('')
@@ -415,15 +476,23 @@ function feedback(target) {
   if (!target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   gsap.fromTo(target, { scale: 0.96 }, { scale: 1, duration: 0.32, ease: 'power3.out', overwrite: true })
 }
+function setLoginSlide(index){activeLoginSlide.value=(index+loginSlides.length)%loginSlides.length}
+function stepLoginSlide(delta){setLoginSlide(activeLoginSlide.value+delta);startLoginSlides()}
+function pauseLoginSlides(){clearInterval(loginSlideTimer);loginSlideTimer=null}
+function startLoginSlides(){pauseLoginSlides();if(document.visibilityState==='visible')loginSlideTimer=window.setInterval(()=>setLoginSlide(activeLoginSlide.value+1),4000)}
+function handleLoginSlideVisibility(){if(document.visibilityState==='visible')startLoginSlides();else pauseLoginSlides()}
 function toggleMenu(event) { menuOpen.value = !menuOpen.value; feedback(event.currentTarget) }
 function selectRole(nextRole, event) { role.value = nextRole; feedback(event.currentTarget) }
 function switchMode(event) {
+  if (resetOpen.value) resetOpen.value = false
   authMode.value = authMode.value === 'login' ? 'register' : 'login'
   error.value = ''
   success.value = ''
   if (authMode.value === 'register') {
     account.value = ''
     password.value = ''
+    securityQuestion.value = ''
+    securityAnswer.value = ''
   }
   feedback(event?.currentTarget)
   nextTick(() => ScrollTrigger.refresh())
@@ -440,6 +509,8 @@ function playLoginVideo() {
 }
 
 onMounted(async () => {
+  document.addEventListener('visibilitychange', handleLoginSlideVisibility)
+  startLoginSlides()
   if (auth.sessionNotice) {
     error.value = auth.sessionNotice
     auth.sessionNotice = ''
@@ -559,6 +630,8 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleLoginSlideVisibility)
+  pauseLoginSlides()
   loginObserver?.disconnect()
   loginVideo.value?.pause()
   scrollTween?.kill()
@@ -595,12 +668,16 @@ async function submit(event) {
     error.value = formError
     return
   }
+  if (authMode.value === 'register' && (!securityQuestion.value || !securityAnswer.value.trim())) {
+    error.value = '请选择安全问题并填写答案。'
+    return
+  }
 
   loading.value = true
   const isRegister = authMode.value === 'register'
   try {
     if (isRegister) {
-      await auth.register({ name:name.value.trim(), account:account.value.trim(), password:password.value, role:role.value })
+      await auth.register({ name:name.value.trim(), account:account.value.trim(), password:password.value, role:role.value, security_question:securityQuestion.value, security_answer:securityAnswer.value.trim() })
     }
     await auth.login({ account: account.value.trim(), password: password.value, role: role.value })
     success.value = isRegister ? '账号创建成功，正在进入工作台…' : ''
@@ -614,11 +691,58 @@ async function submit(event) {
 
 function showForgotPassword() {
   error.value = ''
-  success.value = '请联系管理员重置密码。'
+  resetAccount.value = account.value
+  resetQuestion.value = ''
+  resetAnswer.value = ''
+  resetNewPassword.value = ''
+  resetConfirmPassword.value = ''
+  resetError.value = ''
+  resetMessage.value = ''
+  resetOpen.value = true
 }
+
+function closePasswordReset() {
+  if (resetLoading.value) return
+  resetOpen.value = false
+  resetError.value = ''
+  resetMessage.value = ''
+}
+
+async function resetPassword() {
+  resetError.value = ''
+  resetMessage.value = ''
+  if (!resetQuestion.value || !resetAnswer.value.trim()) {
+    resetError.value = '请选择安全问题并填写注册时设置的答案。'
+    return
+  }
+  if (resetNewPassword.value.length < 6) {
+    resetError.value = '新密码至少需要 6 位。'
+    return
+  }
+  if (resetNewPassword.value !== resetConfirmPassword.value) {
+    resetError.value = '两次输入的新密码不一致。'
+    return
+  }
+  resetLoading.value = true
+  try {
+    const { data } = await api.post('/auth/reset-password', {
+      account: resetAccount.value.trim(),
+      security_question: resetQuestion.value,
+      security_answer: resetAnswer.value.trim(),
+      password: resetNewPassword.value,
+    })
+    resetMessage.value = data.message || '如果账号与安全问题答案匹配，密码就已重置。'
+  } catch (e) {
+    resetError.value = authErrorMessage(e)
+  } finally {
+    resetLoading.value = false
+  }
+}
+
 </script>
 
 <style scoped>
+.password-reset-hint{margin:0;color:#c4bac9;font-size:13px;line-height:1.6;}
 .landing-admin-link {
   position: fixed;
   z-index: 12;

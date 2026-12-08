@@ -10,7 +10,7 @@ const recordEnabled = defineModel('recordEnabled', { type: Boolean })
 const mode = defineModel('mode', { type: String })
 const topic = defineModel('topic', { type: String })
 const subject = defineModel('subject', { type: String })
-const props = defineProps({ capabilities: Object, practicePlan: Object, study: Boolean, concealCamera: Boolean, room: Object, state: String,
+const props = defineProps({ capabilities: Object, practicePlan: Object, study: Boolean, tourMode: Boolean, concealCamera: Boolean, room: Object, state: String,
   busy: Boolean, active: Boolean, cameraEnabled: Boolean, pose: Object, blockers: Array,
   hint: String, loading: Boolean, needsSettings: Boolean })
 defineEmits(['start', 'preview', 'refresh', 'settings'])
@@ -18,7 +18,7 @@ const asr = computed(() => props.capabilities?.services?.asr?.provider)
 const llm = computed(() => props.capabilities?.services?.dialogue?.provider === 'openai_next' ? 'OpenAI Next（DeepSeek 模型）' : 'DeepSeek')
 </script>
 <template>
-  <ClassroomDialog v-model="open" title="课前准备">
+  <ClassroomDialog v-model="open" title="课前准备" :tour-mode="tourMode">
     <div class="classroom-preparation">
       <div class="preparation-topic"><div v-if="study"><small>{{ capabilities?.scenario?.grade || '小学数学' }}</small><h3>{{ capabilities?.scenario?.topic || '分数的初步认识' }}</h3></div>
 <div v-else class="topic-fields"><label>学科<select v-model="subject" :disabled="!!room || busy"><option value="小学数学">小学数学</option><option value="信息科技">信息技术</option><option value="其他">其他</option></select></label><label>课程名称 / 本节课题<input v-model.trim="topic" maxlength="128" :disabled="!!room || busy" placeholder="例如：认识几分之一、Python变量与数据类型" /></label><small v-if="subject!=='小学数学' || topic!==capabilities?.scenario?.topic">自定义课题采用通用课堂反馈，虚拟学生不预设该学科的标准答案。</small></div>
@@ -26,7 +26,7 @@ const llm = computed(() => props.capabilities?.services?.dialogue?.provider === 
         <label v-else-if="!room" class="lesson-mode"><span class="sr-only">训练时长</span><select id="class-mode" v-model="mode" :disabled="busy"><option value="full">10 分钟 · 完整课</option><option value="fragment">8 分钟 · 专项练习</option></select></label>
       </div>
       <p v-if="!study && !room && !practicePlan && !busy" class="preparation-practice">普通练习将生成课堂教练反馈。参加《认识几分之一》测评，请从 <router-link to="/study">实验场次</router-link> 进入，以便关联前后测与本轮反馈。</p>
-      <section v-if="state !== 'ended'" class="preparation-permissions" aria-label="设备与授权">
+      <section v-if="state !== 'ended'" class="preparation-permissions" :data-tour="tourMode?'permissions':undefined" aria-label="设备与授权">
         <h3>设备与授权</h3>
         <label><input type="checkbox" v-model="consent" :disabled="active || busy" />同意语音识别与 AI 评课</label>
         <label v-if="!concealCamera"><input type="checkbox" v-model="cameraConsent" :disabled="active || busy" />同意摄像头开启</label>

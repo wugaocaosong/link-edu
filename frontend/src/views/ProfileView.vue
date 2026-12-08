@@ -3,7 +3,7 @@
 <PaperTitle v-if="!isStudio" :text="pageTitle" />
     <p v-if="profileError" class="dock-hint studio-error" role="alert">{{ profileError }} <button type="button" :disabled="profileLoading" @click="load">重新加载</button></p>
 
-    <div ref="contentScroll" class="page-scroll" data-tour="profile">
+    <div ref="contentScroll" class="page-scroll">
     <header v-if="isStudio && page === 'center'" class="folio-head">
       <h1>微格训练成绩单</h1>
       <details><summary>考前说明</summary><p>核对考生信息后，到办公桌选课，在演绎厅完成训练。成绩栏记录训练次数、成长等级和最近评课。点击评课记录可查看报告，进入勋章墙可查看获得条件。</p><button type="button" @click="startTour">查看操作指引</button></details>
@@ -90,15 +90,12 @@
     </div>
 
     <!-- 设置：只做系统操作 -->
-    <div v-else-if="page === 'settings'" class="settings-stack" :data-section="workshopTab">
-      <nav v-if="isStudio" class="workshop-tabs" aria-label="装修台分区">
-        <button v-for="t in workshopTabs" type="button" :key="t[0]" :aria-pressed="t[0]===workshopTab" @click="workshopTab=t[0]">{{ t[1] }}</button>
-      </nav>
+    <div v-else-if="page === 'settings'" class="settings-stack">
       <section class="settings-block appearance-settings">
         <h3>教室配色</h3>
         <ThemeSwitcher cards />
       </section>
-      <section class="settings-block settings-guide">
+      <section class="settings-block settings-guide" data-tour="profile">
         <h3>使用引导</h3>
         <button type="button" @click="startTour">重新查看新手引导</button>
         <router-link to="/classroom">前往模拟课堂 →</router-link>
@@ -218,8 +215,6 @@ async function uploadAvatar(event) {
   } catch(e){avatarError.value=e.response?.data?.message || '头像上传失败，请重试'}
   finally {uploadingAvatar.value=false}
 }
-const workshopTab=ref('appearance')
-const workshopTabs=[['appearance','配色'],['guide','引导'],['display','显示'],['account','账号'],['data','偏好']]
 const saving = ref(false)
 const messageSaving = ref(false)
 const profileLoading = ref(true)

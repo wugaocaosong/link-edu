@@ -24,7 +24,7 @@ import { History, PlayerPlay, PlayerStop, PlayerPause, Video, VideoOff, Micropho
 import "../classroom.css";
 
 const route=useRoute(), router=useRouter(), live=useClassroom();
-const showTablet = ref(!route.query.session && !route.query.practice && !route.query.study)
+const showTablet = ref(!route.query.session && !route.query.practice && !route.query.study && !route.query.tour)
 const studyId = computed(() => Number(route.query.study) || room.value?.study_attempt)
 const studyArm = ref('')
 const concealCamera = computed(() => ['transcript','A','B'].includes(studyArm.value || room.value?.study_arm))
@@ -76,6 +76,7 @@ const practiceIssue=computed(()=>{
 });
 const showHistory=ref(false), timelineOpen=ref(false), timelineRef=ref(null), cameraRef=ref(null);
 const studentRef=ref(null), preparationOpen=ref(false), helpTarget=ref(null);
+watch(()=>route.query.tour,mode=>{if(mode==='prepare'||mode==='stage'){showTablet.value=false;preparationOpen.value=mode==='prepare'}else if(!mode)preparationOpen.value=false},{immediate:true})
 const helpContext=inject(classroomHelpKey, null), helpOwner=Symbol('classroom');
 const auth=useAuthStore();
 const recording=useClassroomRecording({state,room,getUserId:()=>auth.user?.id,
@@ -273,7 +274,7 @@ onBeforeRouteLeave(()=>{
           <ClassroomSettings :capabilities="capabilities" :probing="probing" :active="active" @probe="probe" @refresh="refreshCapabilities" />
         </template>
         <template #windows>
-          <ClassroomPreparation v-model="preparationOpen" :study="!!studyId" :conceal-camera="concealCamera" v-model:consent="consent" v-model:camera-consent="cameraConsent"
+          <ClassroomPreparation v-model="preparationOpen" :tour-mode="!!route.query.tour" :study="!!studyId" :conceal-camera="concealCamera" v-model:consent="consent" v-model:camera-consent="cameraConsent"
             v-model:record-enabled="recordEnabled" v-model:mode="mode" v-model:topic="lessonTopic" v-model:subject="lessonSubject" :capabilities="capabilities" :practice-plan="practicePlan"
             :room="room" :state="state" :busy="busy" :active="active" :camera-enabled="cameraEnabled" :pose="pose"
             :blockers="startBlockers" :hint="conciseHint" :loading="capabilitiesLoading" :needs-settings="needsSettings"
