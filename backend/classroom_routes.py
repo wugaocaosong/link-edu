@@ -289,10 +289,9 @@ def create():
             if plan:
                 return jsonify(message='请先完成当前课堂，再开始复练任务'), 409
             return jsonify(serialize(active)), 200
-        if capacity()['available'] == 0:
-            return jsonify(message='当前5个课堂名额已满，请稍后重试', code='classroom_capacity'), 503
-        if public_mode() and budget.status()['stopped']:
-            return jsonify(message='体验额度已到停止线，已有报告仍可查看', code='budget_stopped'), 429
+        current_capacity = capacity()
+        if current_capacity['available'] == 0:
+            return jsonify(message=f"当前课堂名额已满（并发上限 {current_capacity['limit']} 间），请稍后重试。", code='classroom_capacity'), 503
         course_title = f'{topic}（AI互动课堂）'[:128]
         course = Course.query.filter_by(title=course_title, category=subject, tenant_id=tenant_id).first()
         if not course:
@@ -459,7 +458,7 @@ def ticket(sid):
         return jsonify(message='课堂已结束'), 409
     with active_lock:
         if sid not in ACTIVE and capacity()['available'] == 0:
-            return jsonify(message='当前课堂名额已满，请稍后重试', code='classroom_capacity'), 503
+            return jsonify(message=f"当前课堂名额已满（并发上限 {capacity()['limit']} 间），请稍后重试。", code='classroom_capacity'), 503
     secret = secrets.token_urlsafe(32)
     # Expired tickets are rejected at consume time. Prune during maintenance;
     # concurrent range DELETEs here create MySQL gap-lock deadlocks on admission.
@@ -614,7 +613,7 @@ def register_classroom(app):
                     ws.close(reason='classroom already connected')
                     return
                 if capacity()['available'] == 0:
-                    ws.send(json.dumps({'type': 'error', 'message': '当前课堂名额已满，请稍后重试', 'code': 'classroom_capacity'}))
+                    ws.send(json.dumps({'type': 'error', 'message': f"当前课堂名额已满（并发上限 {capacity()['limit']} 间），请稍后重试。", 'code': 'classroom_capacity'}))
                     ws.close(reason='classroom capacity reached')
                     return
                 runtime = LiveClassroom(app, ws, room)

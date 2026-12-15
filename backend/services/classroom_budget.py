@@ -1,8 +1,8 @@
-"""Single-process reservation ledger. Unknown/failed requests retain their reserve."""
+"""Usage ledger. Keep accounting records, but never stop calls at a spend ceiling."""
 import os
 import math
 import threading
-from sqlalchemy import func, select
+from sqlalchemy import func
 from extensions import db
 from classroom_models import ApiUsage
 from services.classroom_locks import budget_file_lock
@@ -14,8 +14,8 @@ lock = threading.RLock()
 def status():
     total = float(db.session.query(func.coalesce(func.sum(
         func.coalesce(ApiUsage.charged_cny, ApiUsage.reserved_cny)), 0)).scalar())
-    result = {'spent_and_reserved_cny': round(total, 4), 'warning': total >= 80,
-            'stopped': total >= 90, 'limit_cny': 100, 'stop_cny': 90,
+    result = {'spent_and_reserved_cny': round(total, 4), 'warning': False,
+            'stopped': False, 'unlimited': True, 'limit_cny': None, 'stop_cny': None,
             'pricing_confirmed': os.getenv('AI_PRICING_CONFIRMED', '').lower() == 'true'}
     if os.getenv('CLASSROOM_LLM_PROVIDER', '').lower() == 'openai_next':
         from services.classroom_credits import status as credit_status
@@ -23,13 +23,6 @@ def status():
         result['pricing_confirmed'] = result['pricing_confirmed'] and result['credits']['pricing_confirmed']
         result['stopped'] = result['stopped'] or result['credits']['accounts']['dialogue']['stopped']
         result['warning'] = result['warning'] or any(a['warning'] for a in result['credits']['accounts'].values())
-    from services import delivery_budget
-    with db.engine.connect() as connection:
-        release = delivery_budget.status(connection)
-    if release:
-        result['release'] = release
-        result['stopped'] = result['stopped'] or release['stopped']
-        result['warning'] = result['warning'] or release['warning']
     return result
 
 
@@ -39,15 +32,8 @@ def reserve(service, amount, session_id=None, assistant_user_id=None, *, enforce
     with lock, budget_file_lock():
         # A fresh transaction avoids a stale snapshot from the caller's earlier reads.
         with db.engine.begin() as connection:
-            total = float(connection.execute(select(func.coalesce(func.sum(
-                func.coalesce(ApiUsage.charged_cny, ApiUsage.reserved_cny)), 0))).scalar())
-            if not math.isfinite(amount) or amount <= 0 or total + amount >= 90:
-                raise ValueError('调用预算已到停止阈值，本次未发起云请求')
-            from services.delivery_budget import check
-            check(connection, amount)
-            if assistant_user_id is not None and enforce_assistant_quota:
-                from services.assistant_quota import check as check_quota
-                check_quota(connection, assistant_user_id, amount)
+            if not math.isfinite(amount) or amount <= 0:
+                raise ValueError('调用金额无效')
             result = connection.execute(ApiUsage.__table__.insert().values(
                 service=service, session_id=session_id, assistant_user_id=assistant_user_id,
                 assistant_turn=assistant_turn.get() if assistant_user_id is not None else None, reserved_cny=amount))

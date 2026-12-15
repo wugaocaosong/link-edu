@@ -38,12 +38,11 @@ def status():
     with engine().connect() as connection:
         for account, (label, _) in ACCOUNTS.items():
             total = float(connection.execute(total_query(account)).scalar())
-            ceiling = limit(account)
-            accounts[account] = {'label': label, 'limit_usd': ceiling, 'stop_usd': ceiling * .9,
-                'spent_and_reserved_usd': round(total, 6), 'warning': total >= ceiling * .8,
-                'stopped': total >= ceiling * .9}
-    return {'currency': 'USD', 'accounts': accounts,
-            'limit_usd': sum(a['limit_usd'] for a in accounts.values()),
+            accounts[account] = {'label': label, 'limit_usd': None, 'stop_usd': None,
+                'spent_and_reserved_usd': round(total, 6), 'warning': False,
+                'stopped': False, 'unlimited': True}
+    return {'currency': 'USD', 'accounts': accounts, 'unlimited': True,
+            'limit_usd': None,
             'spent_and_reserved_usd': round(sum(a['spent_and_reserved_usd'] for a in accounts.values()), 6),
             'pricing_confirmed': os.getenv('OPENAI_NEXT_PRICING_CONFIRMED', '').lower() == 'true'}
 
@@ -51,15 +50,9 @@ def status():
 def reserve(account, service, model, amount, session_id=None, assistant_user_id=None, *, enforce_assistant_quota=True):
     if os.getenv('OPENAI_NEXT_PRICING_CONFIRMED', '').lower() != 'true':
         raise ValueError('请先核对 OpenAI Next 美元单价并配置 OPENAI_NEXT_PRICING_CONFIRMED=true')
-    ceiling = limit(account)
     if not math.isfinite(amount) or amount <= 0:
-        raise ValueError('美元预算预留无效')
+        raise ValueError('美元用量无效')
     with budget_file_lock(), engine().begin() as connection:
-        total = float(connection.execute(total_query(account)).scalar())
-        if total + amount >= ceiling * .9:
-            raise ValueError(f'{ACCOUNTS[account][0]}美元预算达到90%停止线，本次未发起云请求')
-        from services.delivery_budget import check
-        check(connection, amount, 'USD')
         if assistant_user_id is not None and enforce_assistant_quota:
             from services.assistant_quota import check as check_quota
             check_quota(connection, assistant_user_id, amount, currency="USD")

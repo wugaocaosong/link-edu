@@ -16,12 +16,12 @@ const plans = [
  { key: 'advanced', title: '进阶会员', items: ['高阶教研资源', '更多复练任务', '报告 PDF 导出', '完整多模态回溯'] },
  { key: 'premium', title: '高级会员', items: ['权益尚未公布', '原型阶段暂未开放'] },
 ]
-const titles = { quota: '阿贝贝额度与用量', advanced: '进阶会员 · 尚未开放', premium: '高级会员 · 尚未开放', orders: '我的订单', redeem: '兑换码与优惠券' }
+const titles = { quota: '阿贝贝用量', advanced: '进阶会员 · 尚未开放', premium: '高级会员 · 尚未开放', orders: '我的订单', redeem: '兑换码与优惠券' }
 
 onMounted(() => {
  const options = { signal: controller.signal, timeout: 8000, skipBusy: true }
  api.get('/assistant/quota', options).then(({ data }) => {
-  if (Number.isFinite(data?.remaining_cny)) quota.value = data
+  if (data?.unlimited || Number.isFinite(data?.remaining_cny)) quota.value = data
  }).catch(() => {})
 })
 onUnmounted(() => {
@@ -53,7 +53,7 @@ onUnmounted(() => {
      </div>
      <div class="membership-book__footer">
       <ul class="membership-book__facts">
-       <li><span aria-hidden="true">◈</span> 阿贝贝体验额度 <strong>{{ quota ? (quota.unlimited?'不限':yuan(quota.remaining_cny)) : '—' }}</strong></li>
+       <li><span aria-hidden="true">◈</span> 阿贝贝使用额度 <strong>{{ quota ? (quota.unlimited?'不限':yuan(quota.remaining_cny)) : '—' }}</strong></li>
        <li><span aria-hidden="true">▣</span> 公共资料免费下载</li>
        <li><span aria-hidden="true">▤</span> 模拟课堂免费体验</li>
        <li><span aria-hidden="true">✦</span> 基础证据报告与复练</li>
@@ -77,7 +77,7 @@ onUnmounted(() => {
     <div class="membership-shortcuts">
      <button type="button" @click="drawer='quota'">
       <span class="membership-record-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16v13H4zM4 9h16M8 15h3m4-2h1m-1 3h1" /></svg></span>
-      <span class="membership-record-label"><strong>阿贝贝额度与用量</strong><small>{{ quota ? (quota.unlimited?'demo 内测账号 · 单人额度不限':'剩余 ' + yuan(quota.remaining_cny)) : '查看体验金和使用明细' }}</small></span>
+      <span class="membership-record-label"><strong>阿贝贝额度与用量</strong><small>{{ quota ? (quota.unlimited?'平台不设个人额度':'剩余 ' + yuan(quota.remaining_cny)) : '查看用量明细' }}</small></span>
       <b aria-hidden="true">›</b>
      </button>
      <button type="button" @click="drawer='orders'">
@@ -107,7 +107,7 @@ onUnmounted(() => {
     <button type="button" class="membership-gold" @click="drawer='quota'">查看额度与用量</button>
    </template>
    <p v-else-if="drawer==='premium'">高级会员为预留展示位，当前不开放购买，也没有已生效的权益。</p>
-   <p v-else>兑换功能暂未开放。注册赠送的虚拟体验金不可充值或提现。</p>
+   <p v-else>兑换功能暂未开放。</p>
   </ClassroomDialog>
  </div>
 </template>

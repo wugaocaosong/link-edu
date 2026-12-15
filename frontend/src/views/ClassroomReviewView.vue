@@ -191,6 +191,7 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
     <template v-if="!archiveSceneOnly">
       <header class="review-masthead">
         <h1 class="sr-only">AI 评课</h1>
+        <button v-if="room && !['active','paused'].includes(room.state)" type="button" class="review-button no-print" @click="printReport"><Printer aria-hidden="true" />打印 / PDF</button>
         <router-link v-if="/GMQ/i.test(String(room?.topic||''))" class="review-button" :to="{path:'/ai-review',query:{demo:'gmq'}}">GMQ 试讲报告示例</router-link>
       </header>
       <p v-if="historyError" class="review-inline-alert" role="alert">{{ historyError }}</p>

@@ -8,13 +8,22 @@ from services.classroom_providers import key, model, llm_provider, ProviderError
 from services.classroom_budget import price, reserve, settle
 from services.classroom_stream import StudentDraft, StreamCancelled, sse_events, unique_object, validate_student
 
+_qwen_http_client = httpx.Client(timeout=45)
+
 
 def chat_stream(system, payload, session_id, control, on_draft, max_tokens=800):
     control.check()
     is_next = llm_provider() == 'openai_next'
+    is_qwen = os.getenv('CLASSROOM_DIALOGUE_PROVIDER', '').strip().lower() == 'qwen'
     content = json.dumps(payload, ensure_ascii=False)
-    selected = model('dialogue')
-    if is_next:
+    selected = os.getenv('CLASSROOM_DIALOGUE_MODEL', 'qwen3.5-flash') if is_qwen else model('dialogue')
+    if is_qwen:
+        token = key('DASHSCOPE_API_KEY')
+        endpoint = os.getenv('DASHSCOPE_CHAT_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1').rstrip('/')
+        if not endpoint.startswith('https://'):
+            raise ProviderError('百炼对话端点必须使用 HTTPS')
+        ip, op = price('QWEN_DIALOGUE_INPUT_CNY_PER_MILLION'), price('QWEN_DIALOGUE_OUTPUT_CNY_PER_MILLION')
+    elif is_next:
         from services import classroom_credits as ledger
         account = 'test' if current_app.config.get('CLASSROOM_API_PROFILE') == 'test' else 'dialogue'
         token = key(f'OPENAI_NEXT_{account.upper()}_API_KEY')
@@ -30,22 +39,24 @@ def chat_stream(system, payload, session_id, control, on_draft, max_tokens=800):
             raise ProviderError('对话端点必须使用 HTTPS')
         ip, op = price('AI_LLM_INPUT_CNY_PER_MILLION'), price('AI_LLM_OUTPUT_CNY_PER_MILLION')
     upper = ((len((system + content).encode('utf-8')) + 1024) * ip + max_tokens * op) / 1e6
-    usage_id = ledger.reserve(account, 'dialogue', selected, upper, session_id) if is_next else reserve('dialogue', upper, session_id)
+    usage_id = ledger.reserve(account, 'dialogue', selected, upper, session_id) if is_next and not is_qwen else reserve('dialogue', upper, session_id)
     parser, settled, done, finished = StudentDraft(), False, False, False
     started = time.monotonic()
     try:
         control.check()
-        with httpx.stream('POST', endpoint + '/chat/completions',
+        stream_request = _qwen_http_client.stream if is_qwen else httpx.stream
+        with stream_request('POST', endpoint + '/chat/completions',
                 headers={'Authorization': f'Bearer {token}'}, timeout=45,
                 json={'model': selected, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}],
-                      'thinking': {'type': 'disabled'}, 'max_tokens': max_tokens,
+                      **({'enable_thinking': False} if is_qwen else {'thinking': {'type': 'disabled'}}),
+                      'max_tokens': max_tokens,
                       'response_format': {'type': 'json_object'}, 'stream': True,
                       'stream_options': {'include_usage': True}}) as response:
             control.bind(response)
             if response.status_code != 200:
                 raise provider_http_error(
-                    response.status_code, 'OpenAI Next' if is_next else 'DeepSeek',
-                    f'OPENAI_NEXT_{account.upper()}_API_KEY' if is_next else credential)
+                    response.status_code, '百炼' if is_qwen else 'OpenAI Next' if is_next else 'DeepSeek',
+                    'DASHSCOPE_API_KEY' if is_qwen else f'OPENAI_NEXT_{account.upper()}_API_KEY' if is_next else credential)
             for raw in sse_events(response.iter_lines()):
                 control.check()
                 if time.monotonic() - started > 45:
@@ -61,7 +72,7 @@ def chat_stream(system, payload, session_id, control, on_draft, max_tokens=800):
                 if not settled and all(type(n) is int and n >= 0 for n in counts):
                     cost = (counts[0] * ip + counts[1] * op) / 1e6
                     safe = {'prompt_tokens': counts[0], 'completion_tokens': counts[1]}
-                    if is_next:
+                    if is_next and not is_qwen:
                         ledger.settle(usage_id, cost, {**safe, 'billing': 'estimated_peak_cache_miss', 'input_usd_per_million': ip, 'output_usd_per_million': op})
                     else:
                         settle(usage_id, cost, safe)

@@ -34,9 +34,8 @@ def total(connection, settings):
 
 
 def check(connection, amount, currency='CNY'):
-    settings = config()
-    if settings and total(connection, settings) + amount * (settings[1] if currency == 'USD' else 1) > settings[0] * .9:
-        raise ValueError('本轮体验预算已到停止线；已有报告仍可查看')
+    # Historical delivery budget variables are ignored: callers are unlimited.
+    return None
 
 
 def status(connection):
@@ -44,6 +43,6 @@ def status(connection):
     if not settings:
         return None
     spent = total(connection, settings)
-    return {'limit_cny': settings[0], 'spent_and_reserved_cny': round(spent, 4),
-            'stopped': spent >= settings[0] * .9, 'warning': spent >= settings[0] * .8,
+    return {'limit_cny': None, 'spent_and_reserved_cny': round(spent, 4),
+            'stopped': False, 'warning': False, 'unlimited': True,
             'conversion_upper_cny_per_usd': settings[1]}

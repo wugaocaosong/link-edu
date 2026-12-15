@@ -251,16 +251,16 @@ function regenerate(){
       <ul><li v-for="reason in room.report_readiness?.reasons || [room.report_error || '请核对课堂采集记录。']" :key="reason">{{ reason }}</li></ul>
       <p class="review-caption">{{ room.report_readiness?.notice }}</p>
     </section>
-      <div v-if="view.hasReport" class="report-actions-panel report-toolbar no-print">
+      <div class="report-actions-panel report-toolbar no-print">
         <router-link class="review-button" to="/classroom">模拟课堂<ArrowUpRight aria-hidden="true" /></router-link>
         <button class="review-button" :disabled="busy" @click="emit('refresh')"><Refresh aria-hidden="true" />刷新</button>
-        <button v-if="room?.report && room.report_state!=='insufficient'" class="review-button" @click="emit('print')"><Printer aria-hidden="true" />打印 / PDF</button>
+        <button class="review-button" @click="emit('print')"><Printer aria-hidden="true" />打印 / PDF</button>
       </div>
     <p v-if="room.report?.generation_mode==='basic-records'" class="review-inline-alert" role="status">{{ room.report.notice }}</p>
     <div v-if="view.hasReport" class="report-workspace">
       <div class="report-main-column">
       <section class="review-panel report-video-panel" aria-labelledby="report-video-heading">
-        <ClassroomReplay :room="room" :event="activeReplayEvent" :recording-src="Number(room.session_id)===7?'/assets/classroom-recordings/session-7/V01.webm':undefined" recording-title="本节课堂录像" />
+        <ClassroomReplay :room="room" :event="activeReplayEvent" :recording-session-id="room.report?.video_analysis?.recording_session_id" :recording-src="Number(room.session_id)===7?'/assets/classroom-recordings/session-7/V01.webm':undefined" :recording-title="room.report?.video_analysis?.source||'本节课堂录像'" />
       </section>
       <section v-if="view.hasReport" class="review-panel report-evidence-visuals" aria-labelledby="evidence-visuals-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">EVIDENCE IN PICTURES</p><h2 id="evidence-visuals-heading">课堂记录可视化</h2></div><span>按本节已保存记录统计</span></div>
@@ -390,6 +390,21 @@ function regenerate(){
       </div>
     </div>
     <div v-if="view.hasReport" class="report-full-width">
+      <section v-if="room.report?.video_analysis" class="review-panel report-video-analysis" aria-labelledby="video-analysis-heading">
+        <div class="report-section-title"><div><p class="review-eyebrow">VIDEO REVIEW · RECOVERED RECORDING</p><h2 id="video-analysis-heading">录像课堂分析</h2></div><span>{{room.report.video_analysis.duration_label}}</span></div>
+        <p class="report-video-analysis__summary">{{room.report.video_analysis.summary}}</p>
+        <p class="report-video-analysis__source">分析来源：{{room.report.video_analysis.source}}。{{room.report.video_analysis.mapping_note}}</p>
+        <div class="report-video-analysis__timeline">
+          <article v-for="item in room.report.video_analysis.timeline" :key="item.time">
+            <time>{{item.time}}</time><div><strong>{{item.title}}</strong><p>{{item.detail}}</p></div>
+          </article>
+        </div>
+        <div class="report-video-analysis__columns">
+          <div><h3>课堂亮点</h3><ul><li v-for="item in room.report.video_analysis.strengths" :key="item">{{item}}</li></ul></div>
+          <div><h3>下一步建议</h3><ul><li v-for="item in room.report.video_analysis.next_steps" :key="item">{{item}}</li></ul></div>
+        </div>
+        <small class="review-caption">{{room.report.video_analysis.limitation}}</small>
+      </section>
       <section class="review-panel report-profile" aria-labelledby="profile-heading">
         <div class="report-section-title rubric-suggestion-heading"><div><p class="review-eyebrow">LINK RUBRIC · 12 INDICATORS</p><h2 id="profile-heading">课堂测评与改进建议</h2></div><div class="rubric-suggestion-heading__actions"><span v-if="view.rubric">已评 {{view.rubric.scored_count}} / {{view.rubric.item_count}} 项</span><small v-if="busy||room.report_state==='running'" role="status" aria-live="polite">正在评课，请稍后…</small><button type="button" class="review-button" :disabled="busy||room.report_state==='running'" @click="regenerate"><Refresh aria-hidden="true" />重新评课</button></div></div>
         <p class="review-caption">按 4 个一级指标归类；评分、证据状态与建议对应同一项。点击时间可回看录像。</p>

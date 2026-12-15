@@ -29,7 +29,7 @@ const accounts = computed(() =>
         刷新状态
       </button>
     </div>
-    <p class="subtle-note">{{ capabilities?.can_probe === false ? "服务状态由管理员维护，刷新不会发起付费检查。" : "检查会消耗少量额度" }}</p>
+    <p class="subtle-note">{{ capabilities?.can_probe === false ? "服务状态由管理员维护，刷新不会发起付费检查。" : "连接检查会调用对应云服务。" }}</p>
     <div class="service-grid">
       <article v-for="(label, key) in services" :key="key">
         <div class="service-heading">
@@ -80,11 +80,10 @@ const accounts = computed(() =>
         文字与视觉检查使用测试额度；课堂使用各自的授课与视觉额度。
       </p>
     </details>
-    <h3 class="settings-subtitle">额度详情</h3>
+    <h3 class="settings-subtitle">用量详情</h3>
     <template v-if="capabilities?.can_probe === false">
-      <p>每场最长 10 分钟，开放情况以平台容量和总预算为准。</p>
+      <p>云服务用量不设平台额度上限；模型供应商自身的可用状态仍会影响服务。</p>
       <p>同时开放 {{ capabilities?.capacity?.limit }} 间课堂，当前空闲 {{ capabilities?.capacity?.available }} 间。</p>
-      <p>{{ budget?.stopped ? '体验额度暂已用完，已有报告仍可查看。' : '体验额度由平台提供，以进入课堂时的检查结果为准。' }}</p>
     </template>
     <template v-else-if="budget">
       <div
@@ -97,19 +96,16 @@ const accounts = computed(() =>
           <span>{{ account.label }}</span
           ><strong
             >${{ account.spent_and_reserved_usd.toFixed(4) }}
-            <small>/ ${{ account.limit_usd }}</small></strong
+            <small>/ 不限</small></strong
           >
         </div>
         <progress
           :value="account.spent_and_reserved_usd"
-          :max="account.limit_usd || 1"
+          max="1000000"
           :aria-label="`${account.label}美元用量`"
         />
         <small
-          >{{ account.stopped ? "已达停止线" : "美元估算" }} · ${{
-            account.stop_usd
-          }}
-          停止新调用</small
+          >美元估算 · 平台不设用量停止线</small
         >
       </div>
       <div class="budget-summary">
@@ -117,15 +113,15 @@ const accounts = computed(() =>
           <span>{{ accounts.length ? "语音及历史用量" : "调用用量" }}</span
           ><strong
             >¥{{ budget.spent_and_reserved_cny?.toFixed(3) || "0.000" }}
-            <small>/ ¥{{ budget.limit_cny }}</small></strong
+            <small>/ 不限</small></strong
           >
         </div>
-        <small>人民币估算 · ¥{{ budget.stop_cny }} 停止新调用</small>
+        <small>人民币用量估算 · 平台不设用量停止线</small>
       </div>
       <p class="subtle-note">
-        含在途预留，80% 提醒、90% 停止。实际扣费以服务商账单为准。
+        这里只记录估算用量，不构成额度或停止线；实际扣费以服务商账单为准。
       </p>
     </template>
-    <p v-else class="subtle-note">额度暂不可用，请刷新状态。</p>
+    <p v-else class="subtle-note">用量暂不可用，请刷新状态。</p>
   </div>
 </template>

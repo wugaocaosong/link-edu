@@ -4,7 +4,7 @@ import {useAuthStore} from '../stores/auth';
 import {getClassroomRecording,listClassroomRecordings,deleteClassroomRecording,recordingTime} from '../services/classroomRecordingStore.js';
 import {fetchClassroomRecording} from '../services/classroomRecordingApi.js';
 const PROJECT_VIDEO_DURATION_MS=599008;
-const props=defineProps({room:Object,event:Object,recordingSrc:String,recordingTitle:String});
+const props=defineProps({room:Object,event:Object,recordingSrc:String,recordingTitle:String,recordingSessionId:[Number,String]});
 const auth=useAuthStore(),video=ref(null),url=ref(''),record=ref(null),error=ref(''),notice=ref(''),loading=ref(false),items=ref([]),videoDuration=ref(0);
 const currentTime=ref(0),dragging=ref(false),isPlaying=ref(false),muted=ref(false),volume=ref(1),playbackRate=ref(1),speedMenuOpen=ref(false),videoAspectRatio=ref(16/9);
 const playbackRates=[0.75,1,1.25,1.5,2];
@@ -16,7 +16,9 @@ const referenceLesson=computed(()=>({
   embedUrl:'https://player.bilibili.com/player.html?bvid=BV11ju16hEXr&page=1&autoplay=0&danmaku=0',
 }));
 const duration=computed(()=>record.value?.static?(videoDuration.value||record.value?.durationMs||PROJECT_VIDEO_DURATION_MS):(videoDuration.value||record.value?.durationMs||0));
+const sourceSessionId=computed(()=>Number(props.recordingSessionId)||Number(props.room?.session_id));
 const markers=computed(()=>{
+  if(sourceSessionId.value!==Number(props.room?.session_id))return [];
   const span=duration.value;
   if(!span)return [];
   const timedEvents=(props.room?.events||[]).filter(e=>isDemo.value || (Number.isFinite(e.at_ms)&&e.at_ms>=0&&e.at_ms<=span));
@@ -42,7 +44,7 @@ async function load(){
     await nextTick();seek();
     return;
   }
-  if(!auth.user?.id || !props.room?.session_id)return;
+  if(!auth.user?.id || !sourceSessionId.value)return;
   if(isDemo.value){
     record.value={demo:true,filename:'LINK-模拟课堂回放.mp4',byteLength:0,durationMs:18000,segments:[{wallStart:0,wallEnd:18000,videoStart:0}],mimeType:'video/mp4'};
     url.value='/assets/mock-classroom.mp4';
@@ -51,7 +53,7 @@ async function load(){
   }
   loading.value=true;
   try {
-    const [remote,local,list]=await Promise.allSettled([fetchClassroomRecording(props.room.session_id),getClassroomRecording(location.origin,auth.user.id,props.room.session_id),listClassroomRecordings(location.origin,auth.user.id)]);
+    const [remote,local,list]=await Promise.allSettled([fetchClassroomRecording(sourceSessionId.value),getClassroomRecording(location.origin,auth.user.id,sourceSessionId.value),listClassroomRecordings(location.origin,auth.user.id)]);
     if(id!==revision)return;
     const cloud=remote.status==='fulfilled'?remote.value:null;
     const row=cloud?{...cloud,cloud:true}:local.status==='fulfilled'?local.value:null;
@@ -65,6 +67,7 @@ async function load(){
 function seek(){
   notice.value='';
   if(!record.value || !props.event)return;
+  if(sourceSessionId.value!==Number(props.room?.session_id)){notice.value='恢复录像与本课堂事件时间轴未校准，暂不能按事件时间跳转。';return;}
   const at=recordingTime(record.value.segments,props.event.at_ms);
   if(at===null){video.value?.pause();notice.value='该时段无录像，请查看下方原始事件。';return;}
   if(video.value?.readyState>=1){video.value.currentTime=at;video.value.play().catch(()=>{notice.value='已定位，点击播放查看。';});}
@@ -135,7 +138,7 @@ async function remove(item){
   catch{error.value='删除失败，请重试。';}
 }
 function download(){if(!record.value)return;const a=document.createElement('a');a.href=record.value.cloud?url.value+'&download=1':url.value;a.download=record.value.filename;a.click();}
-watch(()=>[props.room?.session_id,auth.user?.id,props.recordingSrc],load,{immediate:true});
+watch(()=>[props.room?.session_id,props.recordingSessionId,auth.user?.id,props.recordingSrc],load,{immediate:true});
 watch(()=>props.event,seek);
 onBeforeUnmount(()=>{revision++;release();});
 </script>

@@ -54,10 +54,9 @@ export function classroomStartBlockers({ capabilities, capabilitiesLoading = fal
     if (['idle', 'disconnected'].includes(state) && capabilities.capacity?.available === 0)
       add('capacity', '当前课堂名额已满，请稍后刷新状态。', 'refresh');
     const budget = capabilities.budget;
-    if (!budget) add('budget_missing', '未读取到授课额度，请重新读取状态。', 'refresh');
+    if (!budget) add('budget_missing', '未读取到服务状态，请重新读取状态。', 'refresh');
     else {
       if (!budget.pricing_confirmed) add('budget_pricing', '授课费用与预算配置尚未确认，请联系管理员核对后刷新状态。', 'settings');
-      if (budget.stopped) add('budget_stopped', '授课额度已达到停止线，请在课堂设置查看额度详情，处理后重新读取状态。', 'settings');
     }
   }
   return blockers;
@@ -78,16 +77,6 @@ export function connectionSummary(services, keys) {
 }
 
 export function budgetNotice(budget) {
-  if (!budget) return "";
-  const accounts = Object.values(budget.credits?.accounts || {});
-  const stopped = accounts
-    .filter((account) => account.stopped)
-    .map((account) => account.label);
-  if (stopped.length)
-    return `${stopped.join("、")}额度达到停止线，请查看额度详情。`;
-  if (budget.stopped) return "调用额度达到停止线，请查看额度详情。";
-  if (budget.warning || accounts.some((account) => account.warning))
-    return "部分调用额度即将达到上限，请查看额度详情。";
   return "";
 }
 

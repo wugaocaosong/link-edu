@@ -15,7 +15,7 @@ async function loadQuota(){
  quotaPending.value=true
  try{
   const {data}=await api.get('/assistant/quota',{signal:lifetime.signal,timeout:8000,skipBusy:true})
-  if(!lifetime.signal.aborted&&Number.isFinite(data?.remaining_cny))quota.value=data
+  if(!lifetime.signal.aborted&&(data?.unlimited||Number.isFinite(data?.remaining_cny)))quota.value=data
  }catch{}
  finally{quotaPending.value=false}
 }
@@ -41,15 +41,15 @@ onUnmounted(()=>{request?.abort();lifetime.abort()})
  <section class="assistant-account" aria-label="阿贝贝额度和会员">
   <header>
    <div>
-    <p class="assistant-account__label">阿贝贝 · AI 体验额度</p>
-    <h2 v-if="quota">{{ quota.unlimited?'不限':yuan(quota.remaining_cny) }} <span>{{quota.unlimited?'demo 内测账号 · 单人额度不限':`剩余／共 ${yuan(quota.allowance_cny)}`}}</span></h2>
+    <p class="assistant-account__label">阿贝贝 · AI 使用额度</p>
+    <h2 v-if="quota">{{ quota.unlimited?'不限':yuan(quota.remaining_cny) }} <span>{{quota.unlimited?'所有账号均不设个人额度':'剩余／共 '+yuan(quota.allowance_cny)}}</span></h2>
     <p v-else>{{ quotaPending?'正在读取余额…':'余额暂不可用' }} <button v-if="!quotaPending" type="button" @click="loadQuota">重试</button></p>
    </div>
    <div class="assistant-account__actions" role="group" aria-label="账户详情">
     <button type="button" aria-controls="assistant-account-usage" :aria-expanded="detailsOpen" @click="detailsOpen=!detailsOpen">用量明细</button>
    </div>
   </header>
-  <p class="assistant-account__explanation">{{quota?.unlimited?'demo 内测账号不受个人体验金余额限制；模型调用仍受平台服务状态与供应商可用额度影响。':'注册一次性获赠 ¥2.00 虚拟体验金，仅用于阿贝贝模型调用，不是真实货币。'}}</p>
+  <p class="assistant-account__explanation">{{quota?.unlimited?'平台不设个人调用额度；模型服务仍取决于服务商接口状态。':'注册一次性获赠 ¥2.00 虚拟体验金，仅用于阿贝贝模型调用，不是真实货币。'}}</p>
   <div v-if="detailsOpen" id="assistant-account-usage" class="assistant-account__details">
   <p v-if="pending" role="status">正在加载…</p>
   <p v-if="error" class="assistant-account__notice" role="status">{{ error }} <button type="button" @click="load">刷新</button></p>

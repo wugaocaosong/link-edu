@@ -16,8 +16,7 @@ if not (private / 'runtime.env').exists():
     values.update(PUBLIC_DEPLOYMENT='true', PUBLIC_ORIGINS='https://106.15.77.40:8443,https://www.lk.link-edu.cn,https://link.wuyeni.cn',
                   JWT_SECRET_KEY=secrets.token_urlsafe(64), SEED_ON_STARTUP='false',
                   DATABASE_URL=f'mysql+pymysql://link:{password}@db:3306/link?charset=utf8mb4',
-                  CLASSROOM_MAX_ACTIVE='5', CLASSROOM_DAILY_LIMIT='2',
-                  DELIVERY_BUDGET_CNY='30', DELIVERY_BUDGET_START=datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
+                  CLASSROOM_MAX_ACTIVE='3',
                   USD_CNY_BUDGET_RATE='8', CLASSROOM_LLM_PROVIDER=source.get('CLASSROOM_LLM_PROVIDER', 'openai_next'))
     for v in values.values():
         if '\n' in v or '\r' in v: raise ValueError('Multiline runtime value unsupported')

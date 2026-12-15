@@ -1,14 +1,11 @@
-"""One introductory CNY allowance per account, charged only for assistant model calls."""
+"""Per-account assistant usage accounting without trial-grant limits."""
 import math
 import os
 
-from sqlalchemy import event, func, select, union_all
+from sqlalchemy import func, select, union_all
 
 from classroom_models import ApiUsage, CreditUsage
 from extensions import db
-from models import User
-
-ALLOWANCE_CENTS = 200
 
 
 class AssistantTrialGrant(db.Model):
@@ -16,18 +13,6 @@ class AssistantTrialGrant(db.Model):
 
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     amount_cents = db.Column(db.Integer, nullable=False)
-
-
-@event.listens_for(User, 'after_insert')
-def grant_on_registration(mapper, connection, user):
-    connection.execute(AssistantTrialGrant.__table__.insert().values(
-        user_id=user.id, amount_cents=ALLOWANCE_CENTS))
-
-
-def allowance(connection, user_id):
-    cents = connection.execute(select(AssistantTrialGrant.amount_cents)
-                               .where(AssistantTrialGrant.user_id == user_id)).scalar_one_or_none()
-    return (cents or 0) / 100
 
 
 class QuotaExceeded(ValueError):
@@ -41,27 +26,9 @@ def conversion_rate():
     return rate
 
 
-def remaining(connection, user_id, granted=None):
-    totals = []
-    for model, charge, reserve in ((ApiUsage, ApiUsage.charged_cny, ApiUsage.reserved_cny),
-                                  (CreditUsage, CreditUsage.charged_usd, CreditUsage.reserved_usd)):
-        query = select(func.coalesce(func.sum(func.coalesce(charge, reserve)), 0))
-        totals.append(float(connection.execute(query.where(model.assistant_user_id == user_id)).scalar()))
-    limit = allowance(connection, user_id) if granted is None else granted
-    return max(0, limit - totals[0] - totals[1] * conversion_rate())
-
-
 def check(connection, user_id, amount, currency='CNY'):
-    if is_unlimited_account(connection, user_id):
-        return
-    cost = amount * conversion_rate() if currency == 'USD' else amount
-    if cost > remaining(connection, user_id):
-        raise QuotaExceeded('阿贝在线问答剩余额度不足，可继续使用本地帮助和面试练习。')
-
-
-def is_unlimited_account(connection, user_id):
-    account = connection.execute(select(User.account).where(User.id == user_id)).scalar_one_or_none()
-    return account == 'demo'
+    # Keep per-account usage receipts, but do not enforce trial grants as a quota.
+    return None
 
 
 def status(user_id):
@@ -70,10 +37,7 @@ def status(user_id):
 
 
 def balance(connection, user_id):
-    granted = allowance(connection, user_id)
-    unlimited = is_unlimited_account(connection, user_id)
-    return {'allowance_cny': granted, 'remaining_cny': round(remaining(connection, user_id, granted), 6),
-            'unlimited': unlimited}
+    return {'allowance_cny': None, 'remaining_cny': None, 'unlimited': True}
 
 
 def usage_query(user_id, turn=None):

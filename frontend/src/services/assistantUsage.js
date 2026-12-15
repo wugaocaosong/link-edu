@@ -5,5 +5,5 @@ export function yuan(value) {
 export function usageLabel(usage) {
   if(!usage)return ''
   const pending=usage.pending_cny>0 ? ` · 待结算预留 ${yuan(usage.pending_cny)}` : ''
-  return `本次已结算 ${yuan(usage.charged_cny)}${pending} · ${usage.unlimited?'demo 内测账号不设单人额度':`剩余 ${yuan(usage.remaining_cny)}`}`
+  return `本次已结算 ${yuan(usage.charged_cny)}${pending} · ${usage.unlimited?'平台不设个人额度':`剩余 ${yuan(usage.remaining_cny)}`}`
 }
