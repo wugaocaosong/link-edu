@@ -6,5 +6,5 @@ const router = useRouter()
 </script>
 
 <template>
-  <a :href="router.resolve(to).href" @click="travelScene($event, router, to, direction)"><slot /></a>
+  <a :href="router.resolve(to).href" :data-scene-direction="direction" @click="travelScene($event, router, to, direction)"><slot /></a>
 </template>

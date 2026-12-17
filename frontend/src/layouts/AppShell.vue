@@ -14,6 +14,7 @@
     <aside id="primary-sidebar" class="sidebar">
       <BrandMark home-link />
       <nav aria-label="主导航">
+        <i v-if="isStudio && activeIndex >= 0" class="nav-light" aria-hidden="true" :style="{ '--slot': activeIndex }"></i>
         <router-link
           v-for="item in nav"
           :key="item.to"
@@ -24,6 +25,7 @@
           :aria-current="isActive(item.to) ? 'page' : undefined"
         ><svg class="academy-nav-icon shell-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="item.icon" /></svg><span>{{ item.label }}</span></router-link>
       </nav>
+      <StudioConstellation v-if="isStudio" />
       <div class="side-bottom">
         <p v-if="isAcademy && !isStudio" class="academy-motto">先临课<br />再上课<small>把每一次练习，变成经验。</small></p>
 
@@ -32,7 +34,9 @@
     </aside>
 
     <section class="workspace" :class="{ 'workspace--immersive': immersive }">
-      <button class="fold-nav" type="button" aria-controls="primary-sidebar" :aria-expanded="!sidebarFolded" :aria-label="sidebarFolded ? '展开导航' : '收起导航'" @click="sidebarFolded = !sidebarFolded">{{ sidebarFolded ? '☰' : '‹' }}</button>
+      <button class="fold-nav" type="button" aria-controls="primary-sidebar" :aria-expanded="!sidebarFolded" :aria-label="sidebarFolded ? '展开导航' : '收起导航'" @click="sidebarFolded = !sidebarFolded">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+      </button>
       <header v-if="!immersive" class="topbar">
         <div id="workspace-tools" class="shell-tools">
         <select class="mobile-page-nav" aria-label="切换页面" :value="route.path" @change="router.push($event.target.value)">
@@ -59,7 +63,7 @@
             type="button"
             aria-label="外观" title="外观" aria-controls="appearance-panel"
             :aria-expanded="appearanceOpen"
-            @click="appearanceOpen = !appearanceOpen"
+            @click="menuOpen = false; appearanceOpen = !appearanceOpen"
           ><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg></button>
           <div v-if="appearanceOpen" id="appearance-panel" class="appearance-panel"><fieldset v-for="group in appearanceGroups" :key="group.label">
               <legend>{{ group.label }}</legend>
@@ -67,6 +71,7 @@
                 <i :class="['appearance-dot', option.id]" aria-hidden="true"></i>{{ option.name }}<b v-if="option.id === group.current" aria-hidden="true">✓</b>
               </button>
             </fieldset>
+            <small v-if="systemReduced">已跟随系统减少动态</small>
             <span v-if="appearanceError" role="alert">{{ appearanceError }}</span>
             <button class="music-shortcut" @click="closeAppearance();musicPanel=true">♫　背景音乐</button></div>
         </div>
@@ -78,7 +83,7 @@
             aria-label="账户选项"
             aria-controls="profile-menu"
             :aria-expanded="menuOpen"
-            @click.stop="menuOpen = !menuOpen"
+            @click.stop="appearanceOpen = false; menuOpen = !menuOpen"
           >
             <UserPortrait :url="auth.user?.avatar_url" :initial="profileInitial"/>
             <span>{{ displayName }} · {{ roleLabel }}</span>
@@ -118,6 +123,8 @@
 
 <script setup>
 import SceneLink from '../components/SceneLink.vue'
+import StudioConstellation from '../components/StudioConstellation.vue'
+import { MOTION_OPTIONS, motionMode, systemReduced, setMotionMode } from '../utils/interfaceMotion.js'
 import { computed, onMounted, onUnmounted, provide, shallowRef, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NModal } from 'naive-ui'
@@ -145,6 +152,7 @@ const appearanceError = ref('')
 const appearanceGroups = computed(() => [
   { label:'配色', options:UI_THEMES, current:theme.value, apply:setTheme },
   { label:'界面', options:UI_VERSIONS, current:version.value, apply:setVersion },
+  { label:'动效', options:MOTION_OPTIONS, current:motionMode.value, apply:setMotionMode },
 ])
 function applyAppearance(group, id) {
   try { group.apply(id); appearanceError.value='' }
@@ -162,6 +170,7 @@ function warmPage(to) {
 }
 const accountPage = computed(() => ['/profile', '/profile/badges', '/membership'].includes(route.path))
 function usePageAnimation() {
+  if (motionMode.value === 'quiet' || systemReduced.value) return false
   return !document.startViewTransition || !document.documentElement.dataset.deskTravel
 }
 const auth = useAuthStore()
@@ -176,12 +185,13 @@ const profileTrigger = ref(null)
 
 const nav = [
   ...(import.meta.env.VITE_ADAPTIVE_ENABLED === 'true' ? [{ label: '自适应学习', to: '/adaptive', icon: 'M4 19V5h16v14H4zm4-9h8M8 14h5' }] : []),
-  { label: '标签墙', to: '/dashboard', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
-  { label: '办公桌', to: '/courses', icon: 'M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1zm0 0v15' },
-  { label: '演绎厅', to: '/classroom', icon: 'M3 3h18v15H3zM10 7l5 3.5-5 3.5zM8 21h8m-4-3v3' },
-  { label: '档案袋', to: '/ai-review', icon: 'M4 3v17h17M9 15V9m5 6V5m5 10v-5' },
-  { label: '小书架', to: '/resources', icon: 'M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5' },
+  { label: '标签墙', to: '/dashboard', icon: 'M21 5v6L11 21a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3L13 3h6q2 0 2 2ZM17 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z' },
+  { label: '办公桌', to: '/courses', icon: 'M2 10h20v3H2zM4 13v8m16-8v8M12 13v5h8m-5-2.5h2M5 10V7l4-4 3 3-2 2-3-3' },
+  { label: '演绎厅', to: '/classroom', icon: 'M2 3h20v18h-4C16 17 17 13 18 12Q14 10 12 4 10 10 6 12q2 5 0 9H2zM2 12h4m12 0h4M8 19h8' },
+  { label: '档案袋', to: '/ai-review', icon: 'M3 9V6q0-2 2-2h5l2 3h7q2 0 2 2v1M4 20 2 10h20l-2 10H4zM10 13h4' },
+  { label: '小书架', to: '/resources', icon: 'M3 20V4h4v16m0-14h4v14m3-14 4-1 3 14-4 1zM3 8h4m0 8h4M2 20h20' },
 ]
+const activeIndex = computed(() => nav.findIndex(item => isActive(item.to)))
 
 const crumb = computed(() => {
   if (route.path === '/profile') {

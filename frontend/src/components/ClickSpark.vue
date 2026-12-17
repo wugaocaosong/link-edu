@@ -53,11 +53,23 @@ function draw(now) {
   particles = particles.filter(particle => now - particle.start < duration)
   for (const particle of particles) {
     const progress = ease((now - particle.start) / duration)
-    const distance = progress * props.sparkRadius * props.extraScale
+    const distance = progress * props.sparkRadius * props.extraScale * (particle.star ? 1 : .74)
     const length = props.sparkSize * (1 - progress)
     const x = particle.x + distance * Math.cos(particle.angle)
     const y = particle.y + distance * Math.sin(particle.angle)
-    context.strokeStyle = props.sparkColor
+    context.globalAlpha = 1 - progress
+    if (particle.star) {
+      context.fillStyle = props.sparkColor
+      context.beginPath()
+      for (let i = 0; i < 8; i++) {
+        const radius = (i % 2 ? .19 : .64) * length
+        context.lineTo(x + radius * Math.cos(i * Math.PI / 4), y + radius * Math.sin(i * Math.PI / 4))
+      }
+      context.fill()
+      continue
+    }
+    context.strokeStyle = '#fff7e2'
+    context.lineCap = 'round'
     context.lineWidth = 1.5
     context.beginPath()
     context.moveTo(x, y)
@@ -69,13 +81,14 @@ function draw(now) {
 function handleClick(event) {
   if (!policy?.visible || policy.reducedMotion || !context) return
   const action = event.target.closest?.('button,a,[role="button"]')
-  if (!action || action.disabled || action.getAttribute('aria-disabled') === 'true') return
+  if (!action || action.disabled || action.getAttribute('aria-disabled') === 'true' ||
+      action.closest('.classroom-page,dialog[open]')) return
   const rect = action.getBoundingClientRect()
   const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX
   const y = event.detail === 0 ? rect.top + rect.height / 2 : event.clientY
   const start = performance.now()
   const count = Math.min(12, Math.max(0, Math.round(props.sparkCount)))
-  for (let i = 0; i < count; i++) particles.push({ x, y, start, angle: Math.PI * 2 * i / count })
+  for (let i = 0; i < count; i++) particles.push({ x, y, start, star: i % 2 === 1, angle: Math.PI * 2 * i / count })
   particles = particles.slice(-96)
   if (!frame && particles.length) frame = requestAnimationFrame(draw)
 }

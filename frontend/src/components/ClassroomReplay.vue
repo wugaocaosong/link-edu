@@ -10,7 +10,7 @@ const currentTime=ref(0),dragging=ref(false),isPlaying=ref(false),muted=ref(fals
 const playbackRates=[0.75,1,1.25,1.5,2];
 let revision=0,dragPointerId=null;
 const isDemo=computed(()=>props.room?.report?.demo===true);
-const referenceLesson=computed(()=>({
+const referenceLesson=computed(()=>!props.room?.assessment_track && ({
   title:'《初步认识分数：几分之一》参考课例',
   sourceUrl:'https://www.bilibili.com/video/BV11ju16hEXr/',
   embedUrl:'https://player.bilibili.com/player.html?bvid=BV11ju16hEXr&page=1&autoplay=0&danmaku=0',
@@ -21,19 +21,23 @@ const markers=computed(()=>{
   if(sourceSessionId.value!==Number(props.room?.session_id))return [];
   const span=duration.value;
   if(!span)return [];
-  const timedEvents=(props.room?.events||[]).filter(e=>isDemo.value || (Number.isFinite(e.at_ms)&&e.at_ms>=0&&e.at_ms<=span));
+  const tracked=Boolean(props.room?.assessment_track);
+  const timedEvents=(props.room?.events||[]).filter(e=>isDemo.value || (Number.isFinite(e.at_ms)&&e.at_ms>=0&&(tracked||e.at_ms<=span)));
   const evidenceIds=new Set([
     ...(props.room?.report?.coaching_focuses||[]).flatMap(item=>item.evidence_ids||[]),
     ...(props.room?.report?.dimensions||[]).flatMap(item=>item.event_ids||[]),
+    ...(props.room?.report?.items||[]).flatMap(item=>item.event_ids||[]),
   ]);
   const selected=timedEvents.filter(event=>evidenceIds.has(event.id));
-  const events=(selected.length?selected:timedEvents)
+  const events=(selected.length||tracked?selected:timedEvents)
     .sort((a,b)=>(a.at_ms??0)-(b.at_ms??0))
     .slice(0,40);
   return events.map((e,index)=>{
-    const at=isDemo.value ? (events.length===1 ? span/2 : span*index/(events.length-1)) : e.at_ms;
+    const pos=tracked?recordingTime(record.value?.segments||[],e.at_ms):null;
+    if(tracked&&pos===null)return null;
+    const at=tracked?pos*1000:isDemo.value ? (events.length===1 ? span/2 : span*index/(events.length-1)) : e.at_ms;
     return {id:e.id,at,left:`${Math.max(0,Math.min(100,at/span*100))}%`,label:`${Math.floor(at/60000)}:${String(Math.floor(at/1000)%60).padStart(2,'0')}`};
-  });
+  }).filter(Boolean);
 });
 function release(){video.value?.pause();isPlaying.value=false;if(url.value.startsWith('blob:'))URL.revokeObjectURL(url.value);url.value='';record.value=null;videoDuration.value=0;videoAspectRatio.value=16/9;currentTime.value=0;dragging.value=false;dragPointerId=null;}
 async function load(){

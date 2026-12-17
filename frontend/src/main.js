@@ -24,8 +24,12 @@ import './themes/compact.css'
 import './themes/workspace.css'
 import './themes/warm-studio.css'
 import './themes/studio-scenes.css'
+import './styles/studio-shell.css'
+import './styles/studio-scenes.css'
+import './styles/studio-accounts.css'
 import { initializeTheme } from './utils/uiTheme.js'
 import { initializeUiVersion } from './utils/uiVersion.js'
+import { initializeMotion } from './utils/interfaceMotion.js'
 
 // 公开演示站：server.js 会把首页重定向到 ?preview=1，这里注入演示登录态与工作室版本。
 if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1') {
@@ -38,6 +42,8 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
 
 const disposeTheme = initializeTheme()
 const disposeVersion = initializeUiVersion()
+const disposeMotion = initializeMotion()
+if (import.meta.hot) import.meta.hot.dispose(disposeMotion)
 if (import.meta.hot) import.meta.hot.dispose(disposeVersion)
 if (import.meta.hot) import.meta.hot.dispose(disposeTheme)
 

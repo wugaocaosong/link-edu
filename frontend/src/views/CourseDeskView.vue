@@ -57,7 +57,7 @@ onMounted(loadCourses)
     <CourseModal v-if="modal" :title="modal === 'directory' ? '全部课程' : selected?.title || '课程详情'" @close="modal = null">
       <template v-if="modal === 'detail' && selected">
         <select v-if="categoryCourses.length > 1" aria-label="选择本类课程" :value="selectedId" @change="chooseCourse($event.target.value)"><option v-for="course in categoryCourses" :key="course.id" :value="course.id">{{ course.title }}</option></select>
-        <div class="desk-progress"><span>{{ selected.status_label || '未开始' }} · {{ selected.lesson_count }} 课时</span><b>{{ progress }}%</b><progress :value="progress" max="100" aria-label="课程进度">{{ progress }}%</progress></div>
+        <div :key="`progress-${selected.id}`" class="desk-progress"><span>{{ selected.status_label || '未开始' }} · {{ selected.lesson_count }} 课时</span><b>{{ progress }}%</b><progress :value="progress" max="100" aria-label="课程进度">{{ progress }}%</progress></div>
         <p v-if="selected.description">{{ selected.description }}</p><details v-if="selected.outline" :key="selected.id" class="desk-outline"><summary>训练任务与自评要点</summary><pre>{{ selected.outline }}</pre></details>
         <div class="desk-sources"><span v-if="selected.source">{{ selected.source }}</span><a v-if="sourceLink" :href="sourceLink" target="_blank" rel="noopener noreferrer">查看出处 ↗</a><a v-if="mooc" :href="mooc.url" target="_blank" rel="noopener noreferrer">{{ mooc.label }} ↗</a></div>
       </template>

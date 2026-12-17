@@ -4,7 +4,8 @@ export function createMotionPreferences(environment = globalThis) {
   let cleanups = []
   let state
   const read = () => ({
-    reducedMotion: environment.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    reducedMotion: environment.document?.documentElement?.dataset?.linkMotion === 'quiet' ||
+      Boolean(environment.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
     finePointer: environment.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false,
     visible: environment.document?.visibilityState !== 'hidden',
   })
@@ -21,6 +22,8 @@ export function createMotionPreferences(environment = globalThis) {
           cleanups.push(() => media?.removeEventListener('change', notify))
         }
         environment.document?.addEventListener('visibilitychange', notify)
+        environment.addEventListener?.('link:motion-change', notify)
+        cleanups.push(() => environment.removeEventListener?.('link:motion-change', notify))
         cleanups.push(() => environment.document?.removeEventListener('visibilitychange', notify))
         state = read()
       }

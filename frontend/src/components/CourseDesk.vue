@@ -39,13 +39,13 @@ function move(event, index) {
       </defs>
       <g v-for="skill in DESK_SKILLS" :key="skill.id" :data-tour-object="skill.id===guideSkillId?'true':undefined" :class="{ 'is-lit': illuminated === skill.id && enabled(skill.id), 'is-disabled': !enabled(skill.id) }">
         <image class="desk-object-light" href="/assets/desk/prep-desk.png" width="1000" height="563" :clip-path="`url(#${uid}-${skill.id})`" />
-        <polygon class="desk-object-halo" :points="skill.points" :filter="`url(#${uid}-glow)`" />
+        <polygon class="desk-object-halo" :points="skill.points" pathLength="100" :filter="`url(#${uid}-glow)`" />
         <polygon class="desk-object-edge" :points="skill.points" />
         <polygon class="desk-object-hit" :points="skill.points" @pointerenter="hovered = enabled(skill.id) ? skill.id : null" @pointerleave="hovered = null" @click="select(skill.id)" />
       </g>
     </svg>
     <div class="course-desk__labels" role="group" aria-label="选择教学技能">
-      <button v-for="(skill,i) in DESK_SKILLS" :key="skill.id" :data-skill="skill.id" :data-tour="skill.id===guideSkillId?'courses':undefined" type="button" :style="{'--x':`${skill.x}%`, '--y':`${skill.y}%`}" :class="{'is-selected':selected === skill.id}" :disabled="!enabled(skill.id)" :aria-pressed="selected === skill.id" :aria-label="`${skill.label} · ${skill.object}${enabled(skill.id) ? '' : '（暂无匹配课程）'}`" @focus="hovered = skill.id" @blur="hovered = null" @pointerenter="hovered = skill.id" @pointerleave="hovered = null" @keydown="move($event, i)" @click="select(skill.id)">{{ skill.label }}</button>
+      <button v-for="(skill,i) in DESK_SKILLS" :key="skill.id" :data-skill="skill.id" :data-tour="skill.id===guideSkillId?'courses':undefined" type="button" :style="{'--x':`${skill.x}%`, '--y':`${skill.y}%`}" :class="{'is-selected': selected === skill.id, 'is-lit': illuminated === skill.id && enabled(skill.id)}" :disabled="!enabled(skill.id)" :aria-pressed="selected === skill.id" :aria-label="`${skill.label} · ${skill.object}${enabled(skill.id) ? '' : '（暂无匹配课程）'}`" @focus="hovered = skill.id" @blur="hovered = null" @pointerenter="hovered = skill.id" @pointerleave="hovered = null" @keydown="move($event, i)" @click="select(skill.id)">{{ skill.label }}</button>
     </div>
     </div>
     <nav class="desk-directions" aria-label="办公桌方向导航">

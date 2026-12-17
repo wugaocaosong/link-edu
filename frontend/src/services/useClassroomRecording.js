@@ -24,6 +24,7 @@ export function useClassroomRecording({state, room, getUserId, snapshot, wallMs,
     owner={origin:location.origin,userId:getUserId(),sessionId:room.value.session_id,study:Boolean(room.value.study_attempt)};
     const studyOwner = room.value.study_attempt ? {...owner,partId:crypto.randomUUID()} : null;
     const current=recorder=new ClassroomRecorder({paint:createClassroomPainter(snapshot),getWallMs:wallMs,
+      durationSeconds:room.value.duration_seconds,
       getAudioStream:audioStream,onState:value=>{phase.value=value;},onError:value=>{error.value=value;},
       onResult:value=>{
         if (studyOwner) {

@@ -3,6 +3,7 @@
 from classroom_models import Classroom, ClassroomEvent, PracticePlan
 from extensions import db
 from services.classroom_behaviors import VERSION as BEHAVIOR_VERSION, analyze_behaviors
+from services.track_report import IN_SERVICE, PRE_SERVICE
 
 
 TASKS = {
@@ -70,6 +71,10 @@ def proposed_tasks(report, valid_event_ids=None):
 def ensure_plans(room):
     """Create at most one task per target for this saved report version."""
     if room.report_state != 'completed' or not isinstance(room.report, dict):
+        return []
+    if room.report.get('assessment_track') in (PRE_SERVICE, IN_SERVICE):
+        # The two mathematics tracks retry in their own settings. A legacy plan
+        # would silently reopen the generic student room and its unrelated rubric.
         return []
     for old in PracticePlan.query.filter_by(source_session_id=room.session_id, status='suggested').all():
         if old.source_report_version != room.report_version:

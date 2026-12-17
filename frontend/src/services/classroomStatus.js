@@ -25,7 +25,7 @@ export function classroomCapabilitiesError(error) {
 
 // The start button and its explanation share one source of truth.
 export function classroomStartBlockers({ capabilities, capabilitiesLoading = false, capabilitiesError = '',
-  consent, cameraConsent, busy = false, state = 'idle' } = {}) {
+  consent, cameraConsent, busy = false, state = 'idle', judgesOnly = false } = {}) {
   const blockers = [];
   const add = (code, message, action) => blockers.push({ code, message, action });
   if (busy) {
@@ -43,6 +43,7 @@ export function classroomStartBlockers({ capabilities, capabilitiesLoading = fal
     add('capabilities_missing', '尚未读取到课堂服务状态，请重新读取状态。', 'refresh');
   } else {
     for (const [key, label] of [['dialogue', '对话与评课'], ['asr', '语音识别'], ['tts', '学生语音']]) {
+      if (judgesOnly && key === 'tts') continue;
       const service = capabilities.services?.[key];
       if (!service) {
         add(`${key}_missing`, `未读取到${label}配置，请重新读取状态。`, 'refresh');

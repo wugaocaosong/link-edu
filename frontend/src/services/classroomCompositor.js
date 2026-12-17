@@ -1,6 +1,7 @@
 import { studentPresentation } from './classroomStudent.js';
 import { pixelSource, frameRect, studentPixelFrame } from './pixelCharacters.js';
 import { studentMotionState } from './studentStageState.js';
+import { PRE, judges, trackLabel } from './assessmentTracks.js';
 
 function lines(ctx,text,width,maxLines=3) {
   const rows=[''];
@@ -13,9 +14,6 @@ function lines(ctx,text,width,maxLines=3) {
 export function createClassroomPainter(snapshot) {
   const images=new Map();
   let terminalKey='',hideAt=Infinity;
-  for (const id of ['ming','yu','lin']) {
-    const image=new Image(); image.src=pixelSource(id); images.set(id,image);
-  }
   return (ctx,canvas)=>{
     const s=snapshot(), {width:w,height:h}=canvas;
     const terminal=['done','failed'].includes(s.reply?.phase);
@@ -30,13 +28,33 @@ export function createClassroomPainter(snapshot) {
       ctx.save(); if(s.mirror){ctx.translate(w,0);ctx.scale(-1,1);}
       ctx.drawImage(video,(w-vw)/2,(480-vh)/2,vw,vh);ctx.restore();
     }
-    ctx.font='20px sans-serif';ctx.fillStyle='#fff';ctx.fillText('LINK · 模拟课堂',24,32);
+    ctx.font='20px sans-serif';ctx.fillStyle='#fff';ctx.fillText('LINK · '+(trackLabel(s)||'模拟课堂'),24,32);
     if(s.captionText && s.captions) {
       ctx.font='24px sans-serif';const rows=lines(ctx,`${s.captionLabel}：${s.captionText}`,900);
       ctx.fillStyle='#000b';ctx.fillRect(164,462-rows.length*30,952,rows.length*30+12);
       ctx.fillStyle='#fff';rows.forEach((line,i)=>ctx.fillText(line,190,486-rows.length*30+i*30));
     }
+    if (s.assessment_track === PRE) {
+      if (!images.has('judges')) {
+        const image=new Image();image.src='/assets/characters/pixel/judges.png';images.set('judges',image);
+      }
+      const sheet=images.get('judges');
+      judges.forEach((judge,i)=>{
+        const x=24+i*420;
+        ctx.fillStyle='#302338';ctx.fillRect(x,488,392,220);
+        if(sheet.complete && sheet.naturalWidth) {
+          const tile=sheet.naturalWidth/3;
+          ctx.drawImage(sheet,i*tile,0,tile,sheet.naturalHeight,x+4,504,184,184);
+        }
+        ctx.fillStyle='#f8c684';ctx.font='17px sans-serif';ctx.fillText('评委 '+judge.id,x+197,579);
+        ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText(judge.name,x+197,617);
+      });
+      return;
+    }
     ['ming','yu','lin'].forEach((id,i)=>{
+      if (!images.has(id)) {
+        const image=new Image(); image.src=pixelSource(id); images.set(id,image);
+      }
       const x=24+i*420, r=s.reply?.studentId===id?s.reply:null;
       const presentation=studentPresentation(id,{raised:s.raised===id,speaking:s.playbackStudent===id,reply:r,interactionState:s.studentStates?.[id]?.interaction_state});
       const image=images.get(id);

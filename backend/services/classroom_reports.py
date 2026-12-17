@@ -11,6 +11,7 @@ from services.classroom_motion import motion_evidence
 from services.classroom_readiness import report_readiness
 from services.classroom_practice import ensure_plans, finish_retest_plans
 from services.classroom_rubric import RUBRIC_PROMPT, validate_rubric_results
+from services import track_review
 
 RAG_REPORT_QUERY = '课堂教学目标 提问 教学评价 教态 导入 候答'
 
@@ -254,6 +255,19 @@ def report_stage(room, stage):
     db.session.commit()
 
 
+def _tracked_result(room, context, events, readiness, wall_seconds, *, use_model=False):
+    def infer(system, payload):
+        report_stage(room, 'judging')
+        result = chat(system, payload, room.session_id, max_tokens=4000)
+        report_stage(room, 'validating')
+        return result
+
+    result = track_review.review(context, room.topic, events, readiness, wall_seconds,
+                                 validate_report, infer=infer if use_model else None,
+                                 objection=room.correction)
+    return track_review.versioned(result, room.report, room.report_version + 1)
+
+
 def request_report(app, session_id, retry=False):
     from study_models import StudyAttempt
     if StudyAttempt.query.filter_by(session_id=session_id).first():
@@ -265,6 +279,8 @@ def request_report(app, session_id, retry=False):
         if session_id in jobs or (room.report_state != 'idle' and not retry):
             return
         events = [e.to_dict() for e in ClassroomEvent.query.filter_by(session_id=session_id).order_by(ClassroomEvent.id).all()]
+        # Only the persisted classroom choice selects a rubric, never duration or a retry body.
+        context = next((e['data'] for e in events if e['type'] == 'assessment_context'), None)
         from services.classroom_clock import timing
         clock = timing(room)
         readiness = report_readiness(events, clock['wall_elapsed'], room.cloud_vision, active_elapsed=clock['active_elapsed'])
@@ -276,7 +292,8 @@ def request_report(app, session_id, retry=False):
             report_stage(room, 'insufficient')
             return
         if not readiness['eligible']:
-            room.report = basic_report(events,room.topic,readiness)
+            room.report = (_tracked_result(room, context, events, readiness, clock['wall_elapsed'])
+                           if context else basic_report(events, room.topic, readiness))
             room.report_state = 'completed'
             room.report_error = None
             room.report_version += 1
@@ -304,6 +321,15 @@ def request_report(app, session_id, retry=False):
                 report_stage(room, 'preparing')
                 events = [e.to_dict() for e in ClassroomEvent.query.filter_by(session_id=session_id)
                           .order_by(ClassroomEvent.id).all()]
+                if context:
+                    result = _tracked_result(room, context, events, readiness, clock['wall_elapsed'], use_model=True)
+                    result['generation_seconds'] = round(time.monotonic() - started, 3)
+                    room.report = result
+                    room.report_version += 1
+                    room.report_state = 'completed'
+                    db.session.commit()
+                    report_stage(room, 'completed')
+                    return
                 evidence = [e for e in events if e['type'] in ('transcript', 'student', 'pose', 'vision', 'interrupt', 'playback', 'mm_tba_action')]
                 all_evidence = evidence
                 motion = motion_evidence(all_evidence)
@@ -345,7 +371,8 @@ def request_report(app, session_id, retry=False):
                 room = db.session.get(Classroom, session_id)
                 if not room.report:
                     rows = [e.to_dict() for e in ClassroomEvent.query.filter_by(session_id=session_id).order_by(ClassroomEvent.id).all()]
-                    room.report = basic_report(rows,room.topic,readiness)
+                    room.report = (_tracked_result(room, context, rows, readiness, clock['wall_elapsed'])
+                                   if context else basic_report(rows, room.topic, readiness))
                     room.report_state = 'completed'
                     room.report_version += 1
                     room.report_error = None

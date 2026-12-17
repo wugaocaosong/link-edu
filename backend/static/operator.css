@@ -5,3 +5,32 @@ main{max-width:1760px;margin:0 auto 0 var(--rail);padding:clamp(18px,2.6vw,45px)
 .login-page main{max-width:none;margin:0;min-height:100dvh;padding:clamp(18px,6vw,100px);display:grid;place-items:center}.login-spread{width:min(1080px,100%);min-height:min(560px,78vh);display:grid;grid-template-columns:1.05fr 1fr;border:3px solid var(--ink);box-shadow:9px 9px 0 var(--ink)}.cover{background:var(--red) url('/admin/cover.png') center/cover no-repeat;padding:30px}.cover .brand{background:var(--ink);padding:8px;margin:0}.login{padding:clamp(24px,4.5vw,76px);align-self:center}.login h1{margin-bottom:24px;font-size:clamp(30px,3.5vw,50px)}.login form{display:grid;gap:17px}.login input{width:100%;height:45px;border-width:2px}.login button{margin-top:5px;height:46px}.error-page:not(:has(.rail)) main{margin:auto;max-width:720px}
 @media(max-width:850px){:root{--rail:135px}.rail{padding-inline:7px}.plots{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi strong{font-size:36px}.barrow{margin:5px 0}}
 @media(max-width:650px){.rail{width:100%;position:static;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border:0}.rail .brand{margin:0 6px 0 0}.rail .brand b{display:none}.rail .brand i{font-size:21px}.rail nav{display:flex;gap:1px}.rail nav a{font-size:13px;padding:7px 5px}.rail form{margin:0 0 0 auto}.rail button{font-size:11px;min-height:28px;padding:4px}.rail+main{margin:0;padding:18px 13px 30px}.title-row{align-items:center}.stats{gap:7px}.stats section{padding:7px}.stats span{font-size:12px}.stats b{font-size:24px}.login-spread{grid-template-columns:1fr}.cover{min-height:135px;background-position:center 55%;padding:15px}.cover .brand b{font-size:27px}.cover .brand i{font-size:24px}.login{padding:27px 20px}.row>*{max-width:100%}.plots section{padding:13px}.member{align-items:start}.barrow{font-size:12px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.table td,.table th{min-width:68px}.kpis{gap:9px}}
+
+/* Ink and paper movement stays in the independent operator console. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .rail nav a, .rail button, .login input, .primary, tbody tr {
+    transition: background-color .18s, border-color .18s, box-shadow .2s, translate .2s;
+  }
+  .rail nav a:not([aria-current]):is(:hover, :focus-visible) {
+    box-shadow: inset 6px 0 0 var(--red);
+    background: #ffffff0d;
+  }
+  .login input:focus { box-shadow: 3px 3px 0 var(--red); }
+  .primary:enabled:active { translate: 3px 3px; box-shadow: 1px 1px 0 var(--ink); }
+  .kpi, .stats section {
+    animation: operator-print .32s ease-out backwards;
+    transition: box-shadow .22s ease;
+  }
+  :is(.kpi, .stats section):nth-child(2) { animation-delay: .04s; }
+  :is(.kpi, .stats section):nth-child(3) { animation-delay: .08s; }
+  .kpi:nth-child(4) { animation-delay: .12s; }
+  :is(.kpi, .stats section):hover { box-shadow: 7px 7px 0 var(--red); }
+  .bar {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: operator-bar .52s .12s cubic-bezier(.2,.68,.28,1) backwards;
+  }
+  .login h1, details[open] > form { animation: operator-print .24s ease-out; }
+}
+@keyframes operator-print { from { opacity: .4; translate: 0 5px; } }
+@keyframes operator-bar { from { scale: 1 0; } }

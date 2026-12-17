@@ -38,8 +38,21 @@ def supported_concepts(text):
     return found
 
 
-def scenario_brief(topic=None, subject='小学数学'):
+def scenario_brief(topic=None, subject='小学数学', context=None):
     topic = str(topic or FRACTIONS['topic']).strip()[:128] or FRACTIONS['topic']
+    if context:
+        from services.assessment_context import IN_SERVICE
+        simulation = context['assessment_track'] == IN_SERVICE
+        return {
+            'id': context['assessment_track'], 'version': 1, 'topic': topic,
+            'subject': context['subject'], 'grade': context['grade'], 'objective': context['lesson_goal'],
+            'concepts': {},
+            'students': {
+                'ming': {'focus': '喜欢求证，会比较解法和表示方式，追问推理依据'},
+                'yu': {'focus': '愿意尝试，可能忽略条件或把例子当作一般结论，在提示后修正'},
+                'lin': {'focus': '先说简短答案，教师追问时再解释步骤和理由，不主动举手'},
+            } if simulation else {},
+        }
     if subject == '小学数学' and topic == FRACTIONS['topic']:
         return {key: FRACTIONS[key] for key in ('id', 'version', 'topic', 'grade', 'objective', 'concepts', 'students')}
     return {

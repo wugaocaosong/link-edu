@@ -6,6 +6,7 @@ not assert recognition of the classroom background, identity, or mental state.
 import math
 import re
 from services.classroom_motion import sanitize_motion
+from services.track_report import PRE_SERVICE
 
 MIN_CLASS_SECONDS = 10
 POLICY_VERSION = 'classroom-readiness-2'
@@ -24,10 +25,13 @@ def report_readiness(events, elapsed, cloud_vision=False, active_elapsed=None):
     texts = {e['data'].get('text', '').strip() for e in rows if e.get('type') == 'transcript'
              and isinstance(e['data'].get('text'), str) and text_length(e['data']['text']) >= 5}
     chars = sum(text_length(t) for t in texts)
+    judges_only = any(e.get('type') == 'assessment_context' and
+                      e['data'].get('assessment_track') == PRE_SERVICE for e in rows)
     completed = {e['data'].get('reply_id') for e in rows if e.get('type') == 'playback'
                  and e['data'].get('status') == 'playback_completed' and isinstance(e['data'].get('reply_id'), str)}
     incomplete = {e['data'].get('reply_id') for e in rows if
-                  (e.get('type') == 'interrupt' or (e.get('type') == 'playback' and e['data'].get('status') == 'playback_failed'))
+                  (e.get('type') == 'interrupt' or (e.get('type') == 'playback' and e['data'].get('status') in
+                                                    ('playback_failed', 'playback_cancelled', 'cancelled', 'interrupted')))
                   and isinstance(e['data'].get('reply_id'), str)}
     replies = {e['data'].get('reply_id') for e in rows if e.get('type') == 'student'
                and isinstance(e['data'].get('reply_id'), str)
@@ -54,8 +58,9 @@ def report_readiness(events, elapsed, cloud_vision=False, active_elapsed=None):
         f'授课未满 {MIN_CLASS_SECONDS} 秒（当前 {duration:.1f} 秒）。')
     add('transcript', '最终语音转写', len(texts) >= 2 and chars >= 80, {'segments': len(texts), 'characters': chars},
         {'segments': 2, 'characters': 80}, f'最终转写不足：当前 {len(texts)} 段、{chars} 字；需至少 2 段、80 字（不含标点）。')
-    add('interaction', '学生反馈', len(replies) >= 1, len(replies), 1,
-        '学生反馈不足：需至少 1 次不少于 10 字且确认完整播放的回应；生成、打断或播放失败不计入。')
+    if not judges_only:
+        add('interaction', '学生反馈', len(replies) >= 1, len(replies), 1,
+            '学生反馈不足：需至少 1 次不少于 10 字且确认完整播放的回应；生成、打断或播放失败不计入。')
     add('motion', '动作姿态采样', enough_samples(motion_info), motion_info, {'count': 3, 'span_seconds': 4},
         f"动作捕捉不足：{motion_info['count']} 个有效样本，跨度 {motion_info['span_seconds']} 秒；需至少 3 个、跨度 4 秒。")
     local_scene = enough_samples(teacher_info)

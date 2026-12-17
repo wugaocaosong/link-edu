@@ -33,7 +33,8 @@ export function recordingMime() {
 
 /** Owns only compositor/mixer resources. Classroom owns camera and microphone. */
 export class ClassroomRecorder {
-  constructor({paint, getWallMs, getAudioStream, onResult, onError, onState}) {
+  constructor({paint, getWallMs, getAudioStream, onResult, onError, onState, durationSeconds}) {
+    this.longLesson = durationSeconds >= 2400;
     Object.assign(this,{paint,getWallMs,getAudioStream,onResult,onError,onState});
     this.chunks=[]; this.segments=[]; this.bytes=0; this.videoMs=0;
   }
@@ -47,9 +48,13 @@ export class ClassroomRecorder {
     await this.attachAudio();
     await audioReady(this.destination.stream,this.mixer);
     if(this.stopping)return;
-    this.video=this.canvas.captureStream(24);
+    const fps = this.longLesson ? 15 : 24;
+    this.video=this.canvas.captureStream(fps);
     this.stream=new MediaStream([...this.video.getVideoTracks(),...this.destination.stream.getAudioTracks()]);
-    this.recorder=new MediaRecorder(this.stream,{mimeType,videoBitsPerSecond:2_500_000,audioBitsPerSecond:128_000});
+    // At the target rate a 40-minute capture is ~190 MiB, leaving headroom for VBR.
+    const rates = this.longLesson ? {videoBitsPerSecond:600_000,audioBitsPerSecond:64_000}
+      : {videoBitsPerSecond:2_500_000,audioBitsPerSecond:128_000};
+    this.recorder=new MediaRecorder(this.stream,{mimeType,...rates});
     this.recorder.ondataavailable=({data})=>{
       if (!data?.size) return;
       this.chunks.push(data); this.bytes+=data.size;
@@ -63,7 +68,7 @@ export class ClassroomRecorder {
     this.draw(); if(this.stopping)return;
     this.music=attachRecordingMusic(this.mixer,this.destination);
     this.recorder.start(1000); this.openSegment();
-    this.timer=setInterval(()=>this.draw(),1000/24); this.onState('recording');
+    this.timer=setInterval(()=>this.draw(),1000/fps); this.onState('recording');
   }
   async attachAudio() {
     this.source?.disconnect();

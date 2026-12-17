@@ -2,11 +2,11 @@
   <NConfigProvider :theme="academyActive ? null : darkTheme" :theme-overrides="academyActive ? academyNaiveTheme : undefined">
     <NMessageProvider>
       <ClickSpark
-        spark-color="#ffffff"
-        :spark-size="10"
-        :spark-radius="15"
-        :spark-count="academyActive ? 0 : 8"
-        :duration="400"
+        :spark-color="academyActive ? '#608be0' : '#ffd499'"
+        :spark-size="9"
+        :spark-radius="26"
+        :spark-count="8"
+        :duration="450"
       >
         <router-view />
       </ClickSpark>

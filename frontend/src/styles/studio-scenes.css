@@ -1,0 +1,197 @@
+/* The desk polygons, pins and book handles own their hit boxes. Only their paint
+   or non-interactive children animate, including while the layout is reflowing. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-link-motion="full"] {
+    --scene-settle: cubic-bezier(.2,.76,.18,1);
+    --scene-spring: cubic-bezier(.2,.84,.24,1.36);
+  }
+
+  /* Follow the actual silhouette from the first corner, keeping its fine edge lit. */
+  html[data-link-motion="full"] .course-desk__objects .is-lit .desk-object-halo {
+    stroke: #ffe1a1;
+    animation: studio-trace 620ms var(--scene-settle);
+  }
+  @keyframes studio-trace {
+    from { stroke-dasharray: 0 100; }
+    to { stroke-dasharray: 100 0; }
+  }
+
+  html[data-link-motion="full"] .course-desk__labels button[data-skill] {
+    background-image: linear-gradient(112deg, transparent 36%, #fff8d759 47%, transparent 57%);
+    background-size: 280% 100%;
+    background-position: 100% 0;
+    box-shadow: inset 0 1px #fff6db45, inset 0 0 0 1px #f5cd9333, 0 4px 12px #27142250;
+    transition: color .16s, background-color .18s, box-shadow .22s, transform .22s var(--scene-settle);
+  }
+  html[data-link-motion="full"] .course-desk__labels button[data-skill].is-lit {
+    background-color: #ffd193;
+    color: #392139;
+    box-shadow: inset 0 1px #fff8d9, 0 0 0 3px #fff2db55, 0 5px 15px #4a241245;
+    animation: studio-polish .58s var(--scene-settle);
+  }
+  @keyframes studio-polish {
+    to { background-position: 0 0; }
+  }
+
+  /* Glass course and decoration sheets share a short reveal. */
+  html[data-link-motion="full"] dialog:is(.course-modal, .wall-dialog)[open] {
+    animation: studio-sheet-in .28s var(--scene-settle);
+  }
+  html[data-link-motion="full"] dialog:is(.course-modal, .wall-dialog)[open]::backdrop {
+    animation: studio-fade .19s ease-out;
+  }
+  @keyframes studio-sheet-in {
+    from { opacity: 0; translate: 0 9px; scale: .975; }
+  }
+  @keyframes studio-fade {
+    from { opacity: 0; }
+  }
+  html[data-link-motion="full"] :is(.course-modal, .wall-dialog) header button {
+    transition: rotate .28s var(--scene-settle), background-color .2s;
+  }
+  html[data-link-motion="full"] :is(.course-modal, .wall-dialog) header button:hover {
+    rotate: 90deg;
+    background-color: #e0a65b40;
+  }
+  html[data-link-motion="full"] .desk-progress progress {
+    transform-origin: left;
+    animation: studio-progress .45s var(--scene-settle);
+  }
+  @keyframes studio-progress {
+    from { scale: .05 1; opacity: .35; }
+  }
+  html[data-link-motion="full"] :is(.desk-outline, .desk-mooc)[open] > :is(pre, p),
+  html[data-link-motion="full"] .desk-directory,
+  html[data-link-motion="full"] .scene-select__menu {
+    animation: studio-fade .22s ease-out;
+  }
+  html[data-link-motion="full"] .desk-directory button {
+    transition: background-color .15s, box-shadow .2s;
+  }
+  html[data-link-motion="full"] .desk-directory button:is(:hover, :focus-visible) {
+    background-color: var(--glass-tint);
+    box-shadow: inset -3px 0 #e7b06f;
+  }
+  html[data-link-motion="full"] .desk-directory button span {
+    transition: translate .22s var(--scene-settle);
+  }
+  html[data-link-motion="full"] .desk-directory button:is(:hover, :focus-visible) span {
+    translate: -8px;
+  }
+  html[data-link-motion="full"] :is(.desk-page__tools .desk-directory-toggle, .course-modal .desk-start, .tag-wall .wall-tools button, .wall-dialog .wall-primary) {
+    transition: filter .16s, box-shadow .2s, background-color .2s;
+  }
+  html[data-link-motion="full"] :is(.desk-page__tools .desk-directory-toggle, .course-modal .desk-start, .tag-wall .wall-tools button, .wall-dialog .wall-primary):enabled:is(:hover, :focus-visible) {
+    box-shadow: inset 0 1px #fff9d99c, 0 3px 12px #4b282944, 0 0 0 3px #ffdc993f;
+    filter: brightness(1.09);
+  }
+
+  /* Thumbtacks and paper shadows respond without disturbing stored positions. */
+  html[data-link-motion="full"] .tag-wall .wall-paper:not(.decal) {
+    transition: box-shadow .2s;
+  }
+  html[data-link-motion="full"] .tag-wall .wall-paper:not(.decal):is(:hover, :focus-within) {
+    box-shadow: 3px 10px 16px #5d352448, 0 2px 3px #45242f41, inset 0 1px #fff9e6c4;
+  }
+  html[data-link-motion="full"] .wall-paper::before,
+  html[data-link-motion="full"] .wall-paper .corner-grip::after {
+    transition: scale .22s var(--scene-spring), box-shadow .15s;
+  }
+  html[data-link-motion="full"] .wall-paper:has(.pin-handle:active)::before,
+  html[data-link-motion="full"] .wall-paper .corner-grip:is(:hover, :focus-visible)::after {
+    scale: 1.38;
+    box-shadow: 0 3px 4px #442b2561, 0 0 0 3px #ffe0a578;
+  }
+  html[data-link-motion="full"] .wall-paper .paper-options {
+    transition: background-color .2s;
+  }
+  html[data-link-motion="full"] .wall-paper .paper-options:is(:hover, :focus-visible) {
+    background-color: #6e49291a;
+  }
+  html[data-link-motion="full"] .tag-wall .pin-chart i {
+    transform-origin: bottom;
+    animation: studio-bar .44s var(--scene-settle) var(--scene-delay, 0s) backwards;
+  }
+  @keyframes studio-bar {
+    from { scale: 1 0; }
+  }
+  html[data-link-motion="full"] .wall-dialog .decal-picker img {
+    transition: rotate .25s var(--scene-spring), scale .25s var(--scene-spring);
+  }
+  html[data-link-motion="full"] .wall-dialog .decal-picker button:enabled:is(:hover, :focus-visible) img {
+    rotate: -8deg;
+    scale: 1.13;
+  }
+  html[data-link-motion="full"] .wall-dialog .sky-picker img {
+    transition: filter .22s, box-shadow .22s;
+  }
+  html[data-link-motion="full"] .wall-dialog .sky-picker button:is(:hover, :focus-visible) img {
+    filter: saturate(1.24) brightness(1.06);
+    box-shadow: 0 3px 7px #3d26384d;
+  }
+
+  /* Preserve the fixed shelf controls, even when changing views or pages. */
+  html[data-link-motion="full"] .resource-page .view-toggle {
+    position: relative;
+    isolation: isolate;
+  }
+  html[data-link-motion="full"] .resource-page .view-toggle:has(button.active)::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: calc((100% - 9px) / 2);
+    z-index: -1;
+    border-radius: 4px;
+    background: linear-gradient(150deg, #f7e6ee, #d4b5ca);
+    box-shadow: inset 0 1px #fffc, 0 2px 4px #5931473d;
+    transition: translate .27s var(--scene-settle);
+  }
+  html[data-link-motion="full"] .resource-page .view-toggle:has(button:last-child.active)::before {
+    translate: calc(100% + 3px);
+  }
+  html[data-link-motion="full"] .resource-page .view-toggle:has(button.active) button.active {
+    background: transparent;
+    box-shadow: none;
+    color: #402637;
+  }
+  html[data-link-motion="full"] .resource-page :is(.collection-switch button, .resource-pager__btn, .scene-select__trigger, .resource-search) {
+    transition: filter .2s, border-color .2s, box-shadow .2s, background-color .2s;
+  }
+  html[data-link-motion="full"] .resource-page :is(.collection-switch button, .resource-pager__btn, .scene-select__trigger):enabled:is(:hover, :focus-visible) {
+    filter: brightness(1.1);
+  }
+  html[data-link-motion="full"] .resource-page .resource-search:focus-within {
+    box-shadow: 0 0 0 3px #ffdfa27a, inset 0 1px 3px #61462e35;
+    border-color: #695133;
+  }
+  html[data-link-motion="full"] .resource-page .resource-card-depth {
+    animation: studio-book .36s var(--scene-settle) var(--scene-delay, 0s) backwards;
+    transition: translate .24s var(--scene-settle);
+  }
+  @keyframes studio-book {
+    from { opacity: .12; translate: 0 9px; }
+  }
+  html[data-link-motion="full"] .resource-page .draggable-resource-card:not(.is-dragging):is(:hover, :focus-within) .resource-card-depth {
+    translate: 0 -4px;
+  }
+  html[data-link-motion="full"] .resource-page .resource-list__row {
+    animation: studio-fade .25s ease-out var(--scene-delay, 0s) backwards;
+    transition: background-color .18s, box-shadow .18s;
+  }
+  html[data-link-motion="full"] .resource-page .resource-list__row:is(:hover, :focus-within) {
+    box-shadow: inset 3px 0 #b27d4a;
+  }
+  html[data-link-motion="full"] .resource-page .resource-board-card__cover {
+    transition: scale .25s var(--scene-settle), rotate .25s var(--scene-settle);
+  }
+  html[data-link-motion="full"] .resource-page .resource-board-card:not(.is-empty):is(:hover, :focus-within) .resource-board-card__cover {
+    scale: 1.05;
+    rotate: -3deg;
+  }
+
+  html[data-link-motion="full"] :is(.pin-chart i, .draggable-resource-card, .resource-list__row):nth-child(2) { --scene-delay: 32ms; }
+  html[data-link-motion="full"] :is(.pin-chart i, .draggable-resource-card, .resource-list__row):nth-child(3) { --scene-delay: 64ms; }
+  html[data-link-motion="full"] :is(.pin-chart i, .draggable-resource-card, .resource-list__row):nth-child(4) { --scene-delay: 96ms; }
+  html[data-link-motion="full"] :is(.pin-chart i, .draggable-resource-card, .resource-list__row):nth-child(n+5) { --scene-delay: 128ms; }
+}

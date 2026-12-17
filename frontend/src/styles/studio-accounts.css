@@ -1,0 +1,216 @@
+/* Account surfaces use the same paper and warm glass as the teaching desk. */
+html[data-link-motion] {
+  .landing .login-card {
+    border-color: rgb(255 233 218 / 26%);
+    box-shadow: inset 0 1px 0 #fff3, 0 24px 64px #11071670;
+  }
+
+  @supports selector(:has(*)) {
+    .landing .login-card .roles {
+      position: relative;
+      isolation: isolate;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid #ffe6ca30;
+      border-radius: 16px;
+      background: #170d254d;
+      box-shadow: inset 0 2px 6px #12091630;
+    }
+
+    .landing .login-card .roles::before {
+      content: "";
+      position: absolute;
+      inset: 4px auto 4px 4px;
+      width: calc((100% - 12px) / 2);
+      border-radius: 12px;
+      background: linear-gradient(127deg, #8b568de0, #5a3d7bc9 70%, #ad704973);
+      box-shadow: inset 0 0 0 1px #ffdbab6b, inset 0 1px 3px #fff4, 0 2px 10px #21112b55;
+      pointer-events: none;
+    }
+
+    .landing .login-card .roles:has(> button:last-child.active)::before {
+      translate: calc(100% + 4px) 0;
+    }
+
+    .landing .login-card .roles button {
+      position: relative;
+      z-index: 1;
+      color: #e5d9ea;
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .landing .login-card .roles button.active { color: #fff5dd; font-weight: 700; }
+    .landing .login-card .roles button:hover { color: white; }
+  }
+
+  .landing .login-field:focus-within > span { color: #ffdda8; }
+  .landing .login-field :is(input, select):focus {
+    border-color: #ffddb5b3;
+    box-shadow: 0 0 0 3px #ffd29322, inset 0 0 12px #fff1;
+  }
+  .landing .login-form .login-submit {
+    background: linear-gradient(110deg, #613d72, #774b78 50%, #9d5434);
+    border-color: #ffdcaf70;
+    box-shadow: inset 0 1px 1px #ffefd955, 0 5px 14px #260f2d47;
+  }
+  .landing .login-form .login-submit:enabled:is(:hover, :focus-visible) {
+    box-shadow: inset 0 1px 1px #ffefd988, 0 4px 24px #ffbb8250;
+  }
+
+  .profile-page .edit-portrait:focus-within,
+  .profile-page .profile-grid :is(input, select, textarea):focus,
+  .pinned-board .note-editor :is(input, select, textarea):focus,
+  .badge-wall-page .badge-search:focus-within {
+    outline: 2px solid #b4793c;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px #dea25a28;
+  }
+
+  .profile-page .theme-option:has(:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  .studio-ui .profile-page .upgrade-link {
+    color: #64381a;
+    background: linear-gradient(105deg, #edd2a5, #fff4cf 44%, #e6bf85);
+    border: 1px solid #ac764399;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #fff5, 0 2px 4px #7044221c;
+    padding-inline: 15px;
+    text-decoration: none;
+  }
+  .profile-page .upgrade-link > span { display: inline-block; }
+  .studio-ui .profile-page .level-card .xp-bar > i {
+    background: linear-gradient(90deg, #a95543, #d68942 62%, #ffca75);
+  }
+  .profile-page .edit-portrait > b {
+    box-shadow: 0 0 0 2px #fff2d8, 0 0 0 3px #c39c63, 0 3px 7px #522e2929;
+  }
+  .membership-page .membership-gold,
+  .pinned-board .note-editor button[type="submit"] {
+    position: relative;
+    overflow: hidden;
+  }
+  .badge-wall-page .badge-card:not(.is-locked):is(:hover, :focus-visible) {
+    background: radial-gradient(ellipse closest-side, #ffdc843d, transparent);
+  }
+  .membership-page .membership-tier:focus-within,
+  .profile-page .settings-block:focus-within {
+    border-color: #c88c44;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-link-motion="full"] {
+    .landing .login-card .roles::before {
+      transition: translate .38s cubic-bezier(.2, .85, .25, 1.1);
+    }
+    .landing .login-field > span { transition: color .2s; }
+    .landing .login-card-logo { transition: rotate .45s ease, filter .35s ease; }
+    .landing .login-card:focus-within .login-card-logo {
+      rotate: -7deg;
+      filter: drop-shadow(0 0 7px #ffc898a6);
+    }
+    .landing .login-submit:disabled,
+    .pinned-board .note-editor button[type="submit"]:disabled {
+      cursor: progress;
+      background-size: 220% 100%;
+      animation: link-account-wait 1.3s ease-in-out infinite alternate;
+    }
+    .pinned-board .note-editor button[type="submit"]:disabled {
+      background-image: linear-gradient(105deg, #664233, #925f3c, #664233);
+    }
+    .membership-page .membership-gold:is(:hover, :focus-visible)::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 36%, #fff8, transparent 64%);
+      animation: link-account-glint .52s ease-out both;
+      pointer-events: none;
+    }
+    .landing .login-card :is(.success, .error),
+    .profile-page :is(.board-status, .dock-hint[role]) {
+      animation: link-account-stamp .28s ease-out;
+    }
+
+    .profile-page :is(.folio-head, .workshop-title),
+    .membership-page .membership-desk > h1,
+    .badge-wall-page .cabinet-title > h1 {
+      animation: link-account-ink .42s ease-out;
+    }
+    .profile-page .level-card .xp-bar > i {
+      transform-origin: left;
+      animation: link-account-progress .7s .12s cubic-bezier(.17, .72, .28, 1) backwards;
+      transition: width .6s ease;
+    }
+    .profile-page .edit-portrait[aria-busy="true"] {
+      animation: link-account-halo .8s ease-in-out alternate infinite;
+    }
+    .profile-page .edit-portrait:not([aria-busy="true"]) > span,
+    .profile-page .recent-item > b,
+    .profile-page .upgrade-link > span,
+    .settings-stack .theme-swatch,
+    .membership-page .membership-record-icon,
+    .membership-page .membership-shortcuts button > b,
+    .membership-page .membership-laurel,
+    .badge-wall-page .badge-card .studio-art {
+      transition: scale .32s ease, translate .28s ease, rotate .36s ease, transform .28s ease;
+    }
+    .profile-page .edit-portrait:is(:hover, :focus-within) > span { translate: 0 -2px; }
+    .profile-page .upgrade-link:is(:hover, :focus-visible) > span { translate: 3px -3px; }
+    .profile-page .recent-item:is(:hover, :focus-visible) > b { scale: 1.08; rotate: -3deg; }
+    .settings-stack .theme-option:is(:hover, :focus-within) .theme-swatch { scale: 1.018; }
+    .settings-stack .theme-option.selected .theme-miniature { animation: link-account-ink .35s ease-out; }
+    .settings-stack .mode-picks button[aria-pressed="true"] { animation: link-account-stamp .3s ease-out; }
+    .pinned-board .pinned-paper {
+      transform-origin: 50% 0;
+      animation: link-account-pin .45s cubic-bezier(.22, .85, .36, 1);
+    }
+    .pinned-board .pinned-paper:is(:hover, :focus-within)::before { animation: link-account-stamp .32s ease-out; }
+
+    .membership-page .membership-tier { animation: link-account-ink .4s ease-out backwards; }
+    .membership-page .membership-tier:nth-child(2) { animation-delay: .06s; }
+    .membership-page .membership-tier:nth-child(3) { animation-delay: .12s; }
+    .membership-page .membership-book__cover:is(:hover, :focus-within) .membership-laurel { scale: 1.07; }
+    .membership-page .membership-shortcuts button:is(:hover, :focus-visible) .membership-record-icon {
+      scale: 1.08;
+      rotate: -9deg;
+    }
+    .membership-page .membership-shortcuts button:is(:hover, :focus-visible) > b { translate: 4px 0; }
+    .badge-wall-page .badge-card:not(.is-locked):is(:hover, :focus-visible) .studio-art {
+      scale: 1.1;
+      rotate: 5deg;
+    }
+    .badge-wall-page .badge-filters button.active { animation: link-account-stamp .3s ease-out; }
+  }
+}
+
+@keyframes link-account-ink {
+  from { opacity: .45; translate: 0 6px; }
+}
+@keyframes link-account-stamp {
+  0% { opacity: .35; scale: .94; }
+  60% { scale: 1.025; }
+}
+@keyframes link-account-wait {
+  from { background-position: 0 50%; }
+  to { background-position: 100% 50%; }
+}
+@keyframes link-account-glint {
+  from { translate: -80% 0; }
+  to { translate: 80% 0; }
+}
+@keyframes link-account-progress {
+  from { scale: 0 1; }
+}
+@keyframes link-account-halo {
+  to { box-shadow: 0 0 0 5px #df9d505c; }
+}
+@keyframes link-account-pin {
+  0% { opacity: .45; transform: perspective(700px) rotateX(-24deg); }
+  65% { transform: perspective(700px) rotateX(5deg); }
+  100% { transform: perspective(700px) rotateX(0); }
+}

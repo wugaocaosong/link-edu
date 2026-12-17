@@ -26,6 +26,7 @@ from services.public_access import public_budget
 from services.classroom_interaction import StudentInteractionQueue
 from services.classroom_learning import normalize_states, route_intent, apply_updates
 from services.classroom_scenarios import FRACTIONS, scenario_brief
+from services.assessment_context import JUDGES, IN_SERVICE, PRE_SERVICE, get_context
 from services.fraction_study import ROUNDS, prior_moves, student_cue, study_speaker
 from services.classroom_student_layers import (
     PLAYBACK_RATE, constrain_disclosure, preferred_raiser, reason_status,
@@ -109,6 +110,10 @@ class LiveClassroom:
         self.app, self.ws, self.sid = app, ws, room.session_id
         self.start = room.started_at
         self.mode = room.mode
+        context = get_context(room)
+        self.track = context.get('assessment_track')
+        self.judges_only = self.track == PRE_SERVICE
+        self.duration_seconds = context.get('duration_seconds', 600 if self.mode == 'full' else 480)
         attempt = StudyAttempt.query.filter_by(session_id=self.sid).first()
         self.study_stage = attempt.stage if attempt else None
         participant = db.session.get(StudyParticipant, attempt.participant_id) if attempt else None
@@ -120,11 +125,16 @@ class LiveClassroom:
         training = db.session.get(TrainingSession, self.sid)
         self.topic = room.topic or '分数的初步认识'
         self.subject = training.course.category if training and training.course else '小学数学'
-        self.scenario = scenario_brief() if attempt else scenario_brief(self.topic, self.subject)
+        self.scenario = scenario_brief() if attempt else scenario_brief(self.topic, self.subject, context)
         self.is_fraction_scenario = self.scenario['id'] == FRACTIONS['id']
         self.vision_enabled = room.cloud_vision
-        self.students = (normalize_states(room.students) if self.is_fraction_scenario else
-            normalize_generic_students(room.students))
+        self.students = {} if self.judges_only else (
+            normalize_states(room.students) if self.is_fraction_scenario else normalize_generic_students(room.students))
+        self.profiles = [dict(s, trait=self.scenario['students'][s['id']]['focus'])
+                         for s in STUDENTS if s['id'] in self.students]
+        self.audience = {'students': self.profiles if self.track else STUDENTS}
+        if self.judges_only:
+            self.audience['judges'] = JUDGES
         self.manual_queue = StudentInteractionQueue()
         self.generation_manual = None
         self.turn_intent = None
@@ -157,7 +167,9 @@ class LiveClassroom:
         self.utterance_seconds = 0
         self.voice_frames = []
         self.vision_busy = False
-        self.last_image = -15
+        # Spread the existing request ceiling over the entire class, including its closing phase.
+        self.image_interval = max(15, self.duration_seconds / 40)
+        self.last_image = -self.image_interval
         self.last_pose = -2
         self.last_budget = -10
         self.audio_started = time.monotonic()
@@ -166,8 +178,9 @@ class LiveClassroom:
                         .filter(ClassroomEvent.kind.in_(['transcript', 'student', 'question', 'vision', 'playback', 'interrupt']))
                         .order_by(ClassroomEvent.id).all()]
         questions = [e for e in self.history if e['type'] == 'question']
+        self.question_times = [e['at_ms'] / 1000 for e in questions]
         self.question_count = len(questions)
-        self.last_question = questions[-1]['at_ms'] / 1000 if questions else -45
+        self.last_question = self.question_times[-1] if questions else -45
         attempts = ClassroomEvent.query.filter_by(session_id=self.sid, kind='vision_request').order_by(ClassroomEvent.id).all()
         self.image_count = max(len(attempts), ClassroomEvent.query.filter_by(session_id=self.sid, kind='vision').count())
         if attempts:
@@ -184,7 +197,16 @@ class LiveClassroom:
         self.last_eval_key = (self.input_version, self.can_ask()) if transcripts else None
 
     def can_ask(self):
-        return self.input_version > self.asked_input_version and self.content_seconds >= 20 and proactive_allowed(self.elapsed(), self.last_question, self.question_count, bool(self.last_final))
+        if self.judges_only or self.input_version <= self.asked_input_version or self.content_seconds < 20:
+            return False
+        elapsed = self.elapsed()
+        count = self.question_count
+        if self.track == IN_SERVICE:
+            # Keep the original ceiling per rolling ten minutes. Reconnecting must not reset it.
+            if count >= 24:
+                return False
+            count = sum(t > elapsed - 600 for t in self.question_times)
+        return proactive_allowed(elapsed, self.last_question, count, bool(self.last_final))
 
     def named_student(self):
         # ASR may endpoint after the name. Carry it across at most two subsequent
@@ -196,6 +218,8 @@ class LiveClassroom:
         return self.input_version, self.can_ask()
 
     def needs_evaluation(self):
+        if self.judges_only:
+            return False
         current = self.evaluation_key()
         return self.last_eval_key is None or current[0] != self.last_eval_key[0] or (current[1] and not self.last_eval_key[1])
 
@@ -337,13 +361,15 @@ class LiveClassroom:
 
     def queue_interaction(self, item):
         room = db.session.get(Classroom, self.sid)
-        if self.finish_requested or not self.asr or not room or room.state != 'active':
+        if self.judges_only or self.finish_requested or not self.asr or not room or room.state != 'active':
             self.interaction_status('unavailable');return
         request = self.manual_queue.enqueue(item.get('student_id'), str(item['event_id'])[:120],
                                             'scripted_invitation' if self.study_stage else None)
         self.interaction_status('queued', request)
 
     def start_queued_interaction(self, now=None):
+        if self.judges_only or (self.track == IN_SERVICE and self.teacher_speaking):
+            return False
         now = time.monotonic() if now is None else now
         # A direct click is an explicit request to hear this student. Don't let
         # a stuck/over-sensitive VAD leave it queued forever.
@@ -367,6 +393,8 @@ class LiveClassroom:
         return True
 
     def generate(self, manual=None):
+        if self.judges_only:
+            return
         self.generation_manual = manual
         self.busy = True
         self.generation_failed = False
@@ -384,11 +412,11 @@ class LiveClassroom:
         self.last_eval_key = self.evaluation_key()
         history = self.history[-16 if manual else -36:]
         students = dict(self.students)
-        student_profiles = [{**student, 'trait': self.scenario['students'][student['id']]['focus']}
-                            for student in STUDENTS]
-        system_prompt = MANUAL_STUDENT_SYSTEM if manual else STUDENT_SYSTEM if self.is_fraction_scenario else STUDENT_SYSTEM + (
-            '当前是自定义课程情境。遵循场景中的主题，只对已经讲过的内容作自然回应；'
-            '不要套用分数概念或编造课程标准答案；state_updates必须为空数组，不把模拟状态当作学习测量。')
+        student_profiles = self.profiles
+        system_prompt = MANUAL_STUDENT_SYSTEM if manual else STUDENT_SYSTEM
+        if not manual and not self.is_fraction_scenario:
+            system_prompt += ('当前是自定义课程情境。遵循场景中的主题，只对已经讲过的内容作自然回应；'
+                              '不要套用分数概念或编造课程标准答案；state_updates必须为空数组，不把模拟状态当作学习测量。')
         final_text = self.last_final
         self.generation_requires_response = self.turn_intent['response_required']
         response_required = self.generation_requires_response
@@ -405,6 +433,10 @@ class LiveClassroom:
                 self.record('study_invitation', {'student_id': named, 'step': self.study_cues[named]['step'],
                             'generation_id': gid, 'trigger': 'click' if manual else 'teacher_speech'})
         system = system_prompt
+        if self.track == IN_SERVICE:
+            system += ('按scenario所示初中数学年级、课题和课堂目标扮演虚拟学生。'
+                       '只根据已经听到的讲解、当前问题和本人思路回应。目标仅作背景，不假设活动已实施。'
+                       '使用对应年级的数学术语，解释理由或质疑时举简短例子，不代替老师总结，不代表真实学生。')
         if self.turn_cues:
             system += '遵守对应学生的instruction，不要提前说出该步骤不允许的理由。'
         if script:
@@ -422,7 +454,7 @@ class LiveClassroom:
                      'disclosure': list(self.turn_cues.values()),
                      'current_teacher_text': final_text, 'response_required': response_required,
                      'turn_intent': self.turn_intent, 'state_version': 2,
-                     'reference_only': [] if script else search(final_text)}, self.sid, control,
+                     'reference_only': [] if script or self.track == IN_SERVICE else search(final_text)}, self.sid, control,
                     lambda draft: self.put('generation_draft', (gid, revision, named, can_ask, draft)),
                     max_tokens=320 if manual else 500)
                 control.check()
@@ -436,6 +468,8 @@ class LiveClassroom:
         self.worker(work)
 
     def start_reply(self, item):
+        if self.judges_only:
+            return
         student = next(s for s in STUDENTS if s['id'] == item['student_id'])
         text = str(item.get('text', ''))[:100].strip()
         if not text:
@@ -457,6 +491,7 @@ class LiveClassroom:
                 (self.last_final[:300] if item.get('action') in ('answer', 'followup') else str(item.get('open_question', ''))[:300]))
         self.save_students()
         self.record('student', {'student_id': student['id'], 'name': student['name'], 'text': text,
+            **({'simulated': True} if self.track == IN_SERVICE else {}),
             'action': item['action'], 'reply_id': reply_id, 'generation_id': self.generation_id, 'states': self.students,
             'speech_plan': [{'kind': span['kind'], 'pause_before_ms': span['pause_before_ms']} for span in plan],
             **({'disclosure_step': item['_disclosure_step']} if item.get('_disclosure_step') else {}),
@@ -571,6 +606,8 @@ class LiveClassroom:
         session.status = 'completed'
         session.progress_percent = 100
         session.duration_minutes = max(1, round(self.teaching_elapsed() / 60))
+        if self.track:
+            session.duration_minutes = min(self.duration_seconds // 60, session.duration_minutes)
         session.last_trained_at = datetime.utcnow()
         db.session.commit()
         self.emit('ended')
@@ -578,7 +615,7 @@ class LiveClassroom:
         self.closed.set()
 
     def vision(self, encoded):
-        if not self.vision_enabled or self.vision_busy or self.elapsed() - self.last_image < 15 or self.image_count >= 40:
+        if not self.vision_enabled or self.vision_busy or self.elapsed() - self.last_image < self.image_interval or self.image_count >= 40:
             return
         if not isinstance(encoded, str) or not encoded.startswith('data:image/jpeg;base64,') or len(encoded) > 400000:
             raise ValueError('截图格式或大小不正确')
@@ -669,7 +706,7 @@ class LiveClassroom:
         elif kind == 'retry_generation':
             if self.generation_failed and not self.generation_manual and not self.busy and not self.speaking and not self.teacher_speaking and not self.finish_requested:
                 self.generate()
-        elif kind in ('playback_done', 'playback_failed') and item.get('reply_id') == self.reply_id:
+        elif kind in ('playback_done', 'playback_failed') and self.reply_id and item.get('reply_id') == self.reply_id:
             self.speaking = False
             if self.reply_item:
                 if self.reply_item.get('_manual'):
@@ -687,7 +724,7 @@ class LiveClassroom:
         elif kind == 'playback_onset' and self.reply_id and item.get('reply_id') == self.reply_id:
             self.playback_onset_monotonic = time.monotonic()
             self.record('playback_onset', {'reply_id': self.reply_id})
-        elif kind == 'playback_started' and item.get('reply_id') == self.reply_id:
+        elif kind == 'playback_started' and self.reply_id and item.get('reply_id') == self.reply_id:
             self.record('latency', {'reply_id': self.reply_id, 'latency_ms': max(0, min(120000, int(item.get('latency_ms', 0))))})
         elif kind == 'select_student' and self.pending and item.get('student_id') == self.pending['student_id']:
             self.pending['invited'] = True
@@ -707,9 +744,11 @@ class LiveClassroom:
     def dispatch(self, kind, data):
         if self.closed.is_set():
             return
+        if self.judges_only and kind in ('generation_draft', 'decision', 'generation_failed', 'audio', 'audio_end'):
+            return
         if kind == 'asr_ready':
             self.asr = data
-            self.emit('ready', students=STUDENTS)
+            self.emit('ready', **self.audience)
         elif kind == 'asr_event':
             self.handle_asr(data)
         elif kind == 'asr_failed':
@@ -805,6 +844,7 @@ class LiveClassroom:
                     self.cancel_generation()
                     return
                 self.last_question = self.elapsed()
+                self.question_times.append(self.last_question)
                 self.question_count += 1
                 self.asked_input_version = self.input_version
                 self.record('question', {'student_id': sid, 'text': str(output.get('text', ''))[:180]})
@@ -833,7 +873,7 @@ class LiveClassroom:
             self.emit('error', message=data)
 
     def run(self):
-        self.emit('connected', students=STUDENTS, elapsed=self.teaching_elapsed(), wall_elapsed=self.elapsed(), mode=self.mode)
+        self.emit('connected', **self.audience, elapsed=self.teaching_elapsed(), wall_elapsed=self.elapsed(), mode=self.mode)
         self.connect_asr()
         try:
             while not self.closed.is_set():
@@ -857,7 +897,7 @@ class LiveClassroom:
                     if self.elapsed() - self.last_budget >= 10:
                         self.last_budget = self.elapsed()
                         self.emit('budget', budget=public_budget(budget_status()))
-                    if self.teaching_elapsed() >= (600 if self.mode == 'full' else 480):
+                    if self.teaching_elapsed() >= self.duration_seconds:
                         self.finish_requested = True
                     if self.finish_requested:
                         if self.draining_at is None:
@@ -876,9 +916,9 @@ class LiveClassroom:
                                 self.record('error', {'message': '最后一个视觉请求未完成，未纳入报告'})
                             self.finalize()
                         continue
-                    if self.start_queued_interaction(now):
+                    if self.judges_only or self.start_queued_interaction(now):
                         continue
-                    manual_reply = bool(self.pending and self.pending.get('_manual'))
+                    manual_reply = bool(self.pending and self.pending.get('_manual') and self.track != IN_SERVICE)
                     if self.pending and (self.pending['action'] != 'raise' or self.pending.get('invited')) and (manual_reply or (not self.teacher_speaking and now - self.last_voice >= 0.7)) and not self.speaking:
                         self.start_reply(self.pending)
                     elif self.asr and self.last_final and not self.busy and not self.speaking and not self.pending:

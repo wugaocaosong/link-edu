@@ -6,6 +6,8 @@ import { Refresh, Printer, History } from '@vicons/tabler';
 import { api } from '../services/api';
 import { classroomDestination, formatReportDate, formatReportTime } from '../services/classroomReview.js';
 import ClassroomReport from '../components/ClassroomReport.vue';
+import TrackedClassroomReport from '../components/TrackedClassroomReport.vue';
+import { trackLabel } from '../services/assessmentTracks.js';
 import ArchiveCoverBag from '../components/ArchiveCoverBag.vue';
 import ArchivePlantGlow from '../components/ArchivePlantGlow.vue';
 import ModelShowcase from '../components/fx/ModelShowcase.vue';
@@ -51,6 +53,10 @@ watch(archiveSceneOnly, isSceneOnly=>{
   }
 });
 async function playArchiveOpening(){
+  if (document.documentElement.dataset.linkMotion === 'quiet') {
+    archiveBagDone.value = archivePapersVisible.value = true;
+    return;
+  }
   archiveVideoStarted.value=true;archiveVideoVisible.value=true;
   await nextTick();
   try { await archiveOpeningVideo.value?.play(); }
@@ -157,7 +163,7 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
           <title>{{ `历史评课报告 · ${formatReportDate(item.created_at)}` }}</title>
           <polygon :points="archiveHistoryPlacements[historyIndex]?.polygon" class="archive-paper-hit-area" />
           <text :x="archiveHistoryPlacements[historyIndex]?.x" :y="archiveHistoryPlacements[historyIndex]?.y" class="archive-paper-history-title">历史报告 · {{ shortArchiveDate(item.created_at) }}</text>
-          <text :x="archiveHistoryPlacements[historyIndex]?.x" :y="archiveHistoryPlacements[historyIndex]?.y+17" class="archive-paper-placeholder">×××××× ××××××</text>
+          <text :x="archiveHistoryPlacements[historyIndex]?.x" :y="archiveHistoryPlacements[historyIndex]?.y+17" class="archive-paper-placeholder">{{ trackLabel(item) || '课堂评课' }}</text>
           <text :x="archiveHistoryPlacements[historyIndex]?.x" :y="archiveHistoryPlacements[historyIndex]?.y+31" class="archive-paper-placeholder">××××××××××</text>
         </g>
         <g v-if="archivePapersVisible&&archiveReports[0]" class="archive-paper-latest" role="link" tabindex="0" :aria-label="`最近一次评课报告：${archiveReports[0].topic||'课堂评课'}，${formatReportDate(archiveReports[0].created_at)}，点击查看`" @click="openArchiveReport(archiveReports[0])" @keydown="archiveReportKeydown($event,archiveReports[0])">
@@ -167,7 +173,8 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
             <text x="12" y="35" class="archive-paper-latest-heading">最近一次评课报告</text>
             <text x="12" y="66" class="archive-paper-latest-copy">报告日期：{{ shortArchiveDate(archiveReports[0].created_at) }}</text>
             <text x="12" y="97" class="archive-paper-latest-copy">课堂：{{ String(archiveReports[0].topic||'课堂评课').slice(0,14) }}</text>
-            <text v-if="Number.isFinite(archiveReports[0].report?.overall_score)" x="12" y="128" class="archive-paper-latest-score">综合评分　{{ Math.round(archiveReports[0].report.overall_score) }} 分</text>
+            <text v-if="trackLabel(archiveReports[0])" x="12" y="128" class="archive-paper-latest-score">{{trackLabel(archiveReports[0])}}</text>
+            <text v-else-if="Number.isFinite(archiveReports[0].report?.overall_score)" x="12" y="128" class="archive-paper-latest-score">综合评分　{{ Math.round(archiveReports[0].report.overall_score) }} 分</text>
             <path d="M12 141 L230 141" class="archive-paper-rule" />
             <text x="12" y="165" class="archive-paper-placeholder">课堂证据与改进建议</text>
           </g>
@@ -198,8 +205,9 @@ onBeforeUnmount(()=>{disposed=true;requestId++;controller?.abort();clearTimeout(
       <div v-if="error" class="review-inline-alert" role="alert">{{ error }}<button class="review-button" :disabled="loading || busy" @click="initialize">重新读取</button><router-link v-if="error.includes('登录')" to="/">重新登录</router-link></div>
       <section v-if="loading && !room" class="review-empty-state" role="status"><span class="review-loading-line" />正在读取课堂证据…</section>
       <template v-if="room">
-        <div class="review-session-meta"><span>课堂 #{{ room.session_id }} · {{ room.topic }}</span><span>{{ formatReportDate(room.created_at) }} · {{ formatReportTime(Number.isFinite(room.elapsed)?room.elapsed*1000:NaN) }}</span></div>
+        <div class="review-session-meta"><span>{{trackLabel(room)}} 课堂 #{{ room.session_id }} · {{ room.topic }}</span><span>{{ formatReportDate(room.created_at) }} · {{ formatReportTime(Number.isFinite(room.elapsed)?room.elapsed*1000:NaN) }}</span></div>
         <section v-if="['active','paused'].includes(room.state)" class="review-empty-state"><h2>这节课堂还未结束</h2><p>课堂结束后再根据已保存的证据整理教练反馈。</p><router-link class="review-button" :to="classroomDestination(room)">返回课堂</router-link></section>
+        <TrackedClassroomReport v-else-if="room.assessment_track" :key="room.session_id" :room="room" :status="stateLabel(room.report_state)" :busy="busy" @regenerate="regenerate" @refresh="loadRoom(room.session_id)" />
         <ClassroomReport v-else :room="room" :busy="busy" @regenerate="regenerate" @plans-created="loadRoom(room.session_id)" @refresh="loadRoom(room.session_id)" @print="printReport" />
       </template>
     </template>

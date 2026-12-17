@@ -253,7 +253,7 @@ export function useClassroom() {
     if (!cameraEnabled.value) await toggleCamera();
     if (!cameraEnabled.value) throw new Error(error.value || '摄像头不可用，无法开始课堂');
   }
-  async function begin(mode, consent, cameraConsent, practicePlanId = null, studyAttempt = null, topic = '分数的初步认识', subject = '小学数学') {
+  async function begin(mode, consent, cameraConsent, practicePlanId = null, studyAttempt = null, topic = '分数的初步认识', subject = '小学数学', assessment = {}) {
     if (busy.value) return;
     if (!consentReady(consent, cameraConsent)) return;
     busy.value = true;
@@ -264,6 +264,7 @@ export function useClassroom() {
       await prepareDevices();
       if (disposed) return;
       const { data } = await api.post("/classroom/sessions", {
+        ...assessment,
         mode,
         topic,
         subject,
@@ -273,6 +274,8 @@ export function useClassroom() {
         ...(practicePlanId ? { practice_plan_id: practicePlanId } : {}),
         ...(studyAttempt ? { study_attempt: studyAttempt } : {}),
       });
+      if (assessment.assessment_track && data.assessment_track !== assessment.assessment_track)
+        throw new Error('当前服务未确认测评板块，请检查后端版本及未结束的课堂。');
       await load(data.session_id);
       await connect();
     } catch (e) {

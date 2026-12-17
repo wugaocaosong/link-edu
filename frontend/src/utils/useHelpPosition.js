@@ -46,7 +46,7 @@ export function useHelpPosition(fab, panel) {
   let drag, pending, frame = 0, flight = 0, suppressUntil = 0
   const viewport = () => ({ width: window.innerWidth, height: window.innerHeight })
   function toss(position, size, vx, vy) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (document.documentElement.dataset.linkMotion === 'quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let previous = performance.now(), elapsed = 0
     function step(now) {
       const dt = Math.min(now - previous, 32)

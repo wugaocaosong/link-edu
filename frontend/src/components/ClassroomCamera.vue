@@ -21,6 +21,7 @@ function moveLight(event) {
   stage.style.setProperty('--glow-y', (event.clientY - bounds.top) + 'px')
 }
 const props = defineProps({
+  judgesOnly: Boolean,
   enabled: Boolean,
   disabled: Boolean,
   cameraConsent: Boolean,
@@ -343,7 +344,7 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
-    <div class="fullscreen-students" aria-label="课堂学生"><slot name="students" :presentation="dialogue ? 'column' : 'row'" /></div>
+    <div class="fullscreen-students" :aria-label="judgesOnly ? '试讲评委' : '课堂学生'"><slot name="students" :presentation="dialogue ? 'column' : 'row'" /></div>
     </div>
     <ClassroomPlayerBar :volume="volume" :resolution="resolution" :resolution-busy="resolutionBusy || disabled"
       :captions="captions" :expanded="expanded" :settings-open="settingsOpen" :progress="progress" :time-label="timeLabel"
@@ -367,7 +368,7 @@ onUnmounted(() => {
       <label><input type="checkbox" v-model="captions" />字幕</label>
       <template v-if="captions"
         ><select v-model="captionSource" aria-label="字幕内容">
-          <option value="all">老师＋学生</option>
+          <option value="all">{{ judgesOnly ? '试讲字幕' : '老师＋学生' }}</option>
           <option value="teacher">仅老师</option></select
         ><select v-model.number="fontSize" aria-label="字幕字号">
           <option :value="16">更小</option>

@@ -25,6 +25,7 @@ from services.classroom_reports import jobs, locks as report_lock, request_repor
 from services.classroom_readiness import MIN_CLASS_SECONDS, report_readiness
 from services.classroom_behaviors import analyze_behaviors
 from services.classroom_scenarios import scenario_brief
+from services.assessment_context import JUDGES, PRE_SERVICE, get_context, parse_context
 from services.classroom_practice import ensure_plans
 from services.classroom_mm_tba import start_mm_tba, validate_segments, available as mm_tba_available
 from services.classroom_providers import chat as classroom_chat, ProviderError
@@ -43,7 +44,8 @@ probe_times = {}
 @bp.before_request
 def validate_body():
     if request.method == 'POST':
-        if request.endpoint not in ('classroom.run_mm_tba', 'classroom.upload_recording') and request.content_length and request.content_length > 8192:
+        limit = {'classroom.create': 64 * 1024, 'classroom.in_service_review': 160 * 1024}.get(request.endpoint, 8192)
+        if request.endpoint not in ('classroom.run_mm_tba', 'classroom.upload_recording') and request.content_length and request.content_length > limit:
             return jsonify(message='请求内容过大'), 413
         data = request.get_json(silent=True)
         if data is not None and not isinstance(data, dict):
@@ -136,12 +138,15 @@ def serialize(room, include_events=False):
     clock = timing(room)
     training = db.session.get(TrainingSession, room.session_id)
     subject = training.course.category if training and training.course else '其他'
+    context = get_context(room)
     data = {'session_id': room.session_id, 'topic': room.topic, 'mode': room.mode, 'state': room.state,
             'elapsed': (datetime.utcnow() - room.started_at).total_seconds() if not room.ended_at else (room.ended_at - room.started_at).total_seconds(),
             'cloud_vision': room.cloud_vision, 'report_state': room.report_state,
             'report': room.report, 'report_error': room.report_error, 'report_version': room.report_version,
             'created_at': room.started_at.isoformat(), 'students': room.students,
-            'subject': subject, 'scenario': scenario_brief(room.topic, subject)}
+            'subject': subject, 'scenario': scenario_brief(room.topic, subject, context), **context}
+    if context.get('assessment_track') == PRE_SERVICE:
+        data['judges'] = JUDGES
     data.update(clock)
     data['elapsed'] = clock['active_elapsed']
     attempt = study_session(room.session_id)
@@ -246,11 +251,15 @@ def create():
     mode_value = data.get('mode', 'full')
     if mode_value not in ('full', 'fragment'):
         return jsonify(message='训练模式无效'), 400
+    try:
+        context = parse_context(data, mode_value)
+    except ValueError as exc:
+        return jsonify(message=str(exc)), 400
     topic = str(data.get('topic') or '分数的初步认识').strip()
     subject = str(data.get('subject') or '小学数学').strip()
     if not topic or len(topic) > 128:
         return jsonify(message='请输入不超过128个字符的课程名称或课题'), 400
-    if subject not in ('小学数学', '信息科技', '其他'):
+    if not context and subject not in ('小学数学', '信息科技', '其他'):
         return jsonify(message='请选择有效的学科类别'), 400
     from tenancy import tenant_id_for_request
     tenant_id = tenant_id_for_request(db.session.get(User, uid))
@@ -288,11 +297,18 @@ def create():
                 return jsonify(message='请从对应场次继续已有课堂'), 409
             if plan:
                 return jsonify(message='请先完成当前课堂，再开始复练任务'), 409
+            if context != get_context(active) or (context and (active.topic != topic or active.tenant_id != tenant_id)):
+                return jsonify(message='有其他课堂尚未结束，请通过历史课堂继续或结束后再切换。',
+                               code='classroom_context_conflict', session_id=active.session_id), 409
             return jsonify(serialize(active)), 200
         current_capacity = capacity()
         if current_capacity['available'] == 0:
             return jsonify(message=f"当前课堂名额已满（并发上限 {current_capacity['limit']} 间），请稍后重试。", code='classroom_capacity'), 503
-        course_title = f'{topic}（AI互动课堂）'[:128]
+        if context:
+            label = '职前试讲' if context['assessment_track'] == PRE_SERVICE else '职后模拟'
+            course_title = f'{label} · {context["grade"]} · {topic}'[:128]
+        else:
+            course_title = f'{topic}（AI互动课堂）'[:128]
         course = Course.query.filter_by(title=course_title, category=subject, tenant_id=tenant_id).first()
         if not course:
             course = Course(title=course_title, category=subject, tenant_id=tenant_id, stage='AI课堂',
@@ -306,6 +322,10 @@ def create():
         room = Classroom(session_id=session.id, user_id=uid, tenant_id=tenant_id, mode=mode_value, topic=topic,
                          cloud_vision=data.get('cloud_vision') is True)
         db.session.add(room)
+        if context:
+            db.session.flush()
+            db.session.add(ClassroomEvent(session_id=room.session_id, event_key='assessment_context',
+                                          kind='assessment_context', at_ms=0, payload=context))
         if attempt:
             room.cloud_vision = False
             room.topic = topic
@@ -525,7 +545,8 @@ def finish(sid):
         room.ended_at = datetime.utcnow()
         session = db.session.get(TrainingSession, sid)
         session.status = 'completed'
-        session.duration_minutes = min(10, max(1, round(elapsed / 60)))
+        max_minutes = get_context(room).get('duration_seconds', 600) // 60
+        session.duration_minutes = min(max_minutes, max(1, round(elapsed / 60)))
         session.progress_percent = 100
         db.session.commit()
     request_report(current_app._get_current_object(), sid)
@@ -627,3 +648,16 @@ def register_classroom(app):
         except Exception:
             app.logger.exception('Classroom websocket disconnected')
             ws.close()
+
+
+@bp.post('/in-service/review')
+@jwt_required()
+def in_service_review():
+    """Compute a private manual trial from local-video annotations, without a training score."""
+    if not db.session.get(User, int(get_jwt_identity())):
+        abort(401)
+    from services.in_service_annotations import review_annotations
+    try:
+        return jsonify(review_annotations(request.get_json(silent=True)))
+    except ValueError as exc:
+        return jsonify(message=str(exc)), 400

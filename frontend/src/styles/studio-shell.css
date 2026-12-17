@@ -1,0 +1,305 @@
+/* The sidebar and the tools remain stationary while the scene behind them changes. */
+html[data-link-motion] {
+  --link-settle: cubic-bezier(.19,.78,.21,1);
+  --link-spring: cubic-bezier(.22,.85,.25,1.28);
+  --link-glass: linear-gradient(120deg,#583d62e8,#2a2038ec);
+  --link-line: #efc1fc4d;
+  --link-paper: #fff2e3;
+  --link-muted: #ebd9ee;
+  --link-tint: #d398ff24;
+  --link-focus: #ffd89e;
+  --link-rail: radial-gradient(ellipse 140% 42% at 50% 108%, #a5639380, transparent),
+    linear-gradient(164deg,#432c4c 0%,#302238 32%,#241b31 74%,#422b52);
+}
+html[data-ui-theme=academy] {
+  --link-glass: linear-gradient(120deg,#f8fbfff2,#deeaffeb);
+  --link-line: #638cd367;
+  --link-paper: #173a68;
+  --link-muted: #345684;
+  --link-tint: #4887ec22;
+  --link-focus: #2757ac;
+  --link-rail: radial-gradient(ellipse 120% 38% at 50% 104%, #759fe388, transparent),
+    linear-gradient(162deg,#2f5487,#203459 70%,#324c83);
+}
+html[data-ui-theme] .app-shell.studio-ui #primary-sidebar {
+  isolation:isolate;
+  display:flex;
+  flex-direction:column;
+  background:var(--link-rail);
+  border-right:1px solid #f7cbff42;
+  box-shadow:inset -2px 0 14px #290e3418;
+  scrollbar-width:thin;
+}
+#primary-sidebar .studio-sky + .side-bottom { margin-top:auto }
+.app-shell:not(.studio-ui) #primary-sidebar .nav-link {display:flex;align-items:center;gap:12px}
+.studio-ui #primary-sidebar .brand { color:#ffe2ba; gap:12px; align-items:center }
+.studio-ui #primary-sidebar .brand-icon { filter:sepia(.55) drop-shadow(0 2px 10px #ffd89340) }
+.studio-ui #primary-sidebar .brand strong { line-height:1.13; font-size:21px; color:#ffe8cb; letter-spacing:.16em }
+.studio-ui #primary-sidebar .brand em { display:block; font:600 11px/1.35 'Segoe UI',sans-serif; letter-spacing:.32em; margin-top:4px; color:#f1cfde }
+.studio-ui #primary-sidebar nav {
+  --row: 50px;
+  --gap: 8px;
+  position:relative;
+  display:flex;
+  flex-flow:column;
+  gap:var(--gap);
+  flex:none;
+}
+.studio-ui #primary-sidebar .nav-light {
+  position:absolute;
+  inset:0 0 auto;
+  height:var(--row);
+  transform:translateY(calc(var(--slot) * (var(--row) + var(--gap))));
+  background:linear-gradient(103deg,#9768b184,#b47bd338 80%,#d799ff14);
+  border:1px solid #e6adff55;
+  box-shadow:inset 0 1px 8px #ffe4ff14,0 6px 16px #13071a24;
+  border-radius:13px;
+  pointer-events:none;
+}
+[data-ui-theme=academy] #primary-sidebar .nav-light { background:linear-gradient(115deg,#70aeff77,#70aeff30); border-color:#c5e3ff70 }
+.studio-ui #primary-sidebar .nav-light::before {
+  content:""; position:absolute; top:22%; bottom:22%; width:3px; left:0;
+  border-radius:4px; background:#ffe2af; box-shadow:0 0 13px 2px #ffca8399;
+}
+html[data-ui-theme] .studio-ui #primary-sidebar .nav-link {
+  position:relative;
+  height:var(--row);
+  min-height:0;
+  border-radius:13px;
+  margin:0;
+  gap:14px;
+  padding:0 18px;
+  letter-spacing:.06em;
+  color:#f4dfef;
+  background:none;
+  border:0;
+  box-shadow:none;
+  font-weight:500;
+  text-decoration:none;
+}
+html[data-ui-theme] .studio-ui #primary-sidebar .nav-link.active { background:transparent; color:#fff4da; font-weight:650; border-color:transparent; box-shadow:none }
+html[data-ui-theme] .studio-ui #primary-sidebar .nav-link:not(.active):is(:hover,:focus-visible) { background:#fff6fa13; color:#fff }
+html[data-ui-theme] .studio-ui #primary-sidebar .nav-link .shell-nav-icon { display:block; width:21px; height:21px; color:inherit; stroke-width:1.55 }
+.studio-ui #primary-sidebar .nav-link.active svg { filter:drop-shadow(0 0 5px #ffd48b70) }
+html[data-ui-theme] .studio-ui #primary-sidebar .side-bottom button {color:#e8d8ef; border-radius:9px}
+.studio-ui #primary-sidebar .side-bottom button:hover { background-color:#ffffff12 }
+html[data-ui-theme] .app-shell .fold-nav { background:var(--link-glass); border-color:var(--link-line); color:var(--link-paper);box-shadow:1px 2px 9px #10061d20 }
+.fold-nav[aria-expanded=false] svg { transform:rotate(180deg) }
+@media (min-width:901px) {
+  html[data-ui-theme] .app-shell.studio-ui #primary-sidebar { padding:26px 13px 17px }
+  .studio-ui #primary-sidebar .brand { padding-left:15px; margin-bottom:clamp(22px,4vh,46px) }
+}
+@media(max-height:660px) {
+  .studio-ui #primary-sidebar nav { --gap:4px; --row:42px }
+}
+@media(max-width:900px) {
+  .studio-ui #primary-sidebar nav { --row:62px; --gap:4px }
+  html[data-ui-theme] .studio-ui #primary-sidebar .nav-link { padding:4px 0; gap:4px; justify-content:center; flex-direction:column }
+  .studio-ui #primary-sidebar .brand strong { display:none }
+}
+@media(max-width:700px) {
+  html[data-ui-theme] .app-shell.studio-ui #primary-sidebar { display:none }
+}
+html[data-ui-theme] .app-shell.studio-ui.sidebar-folded #primary-sidebar { display:none }
+html[data-ui-theme] #workspace-tools :is(.appearance-trigger,.profile-btn,.cir-search,.mobile-page-nav),
+html[data-ui-theme] #workspace-tools :is(.appearance-panel,.profile-menu) {
+  border:1px solid var(--link-line);
+  color:var(--link-paper);
+  background:var(--link-glass);
+  box-shadow:inset 0 1px #fff1,0 4px 14px #1e0c2224;
+  backdrop-filter:blur(16px) saturate(1.25);
+}
+html[data-ui-theme] #workspace-tools :is(.appearance-trigger,.profile-btn,.cir-search,.mobile-page-nav) { border-radius:24px }
+html[data-ui-theme] #workspace-tools .appearance-trigger { width:40px; padding:0; display:grid; place-content:center; color:var(--link-focus) }
+#workspace-tools .mobile-page-nav {padding:0 12px; height:40px; font:inherit; font-size:14px; max-width:40vw }
+#workspace-tools .mobile-page-nav option { background:var(--workspace-surface); color:var(--workspace-ink) }
+html[data-ui-theme] #workspace-tools .cir-search { padding-inline:14px 8px; gap:9px }
+html[data-ui-theme] #workspace-tools .cir-search :is(.cir-search__field,.cir-search__icon) { background:none; color:inherit; box-shadow:none }
+#workspace-tools .cir-search__field::placeholder { color:var(--link-muted) }
+#workspace-tools .cir-search__kbd { color:var(--link-muted); background:var(--link-tint); border-color:var(--link-line); border-radius:16px }
+html[data-ui-theme] #workspace-tools :is(.appearance-panel,.profile-menu) {
+  position:absolute; top:calc(100% + 8px); border-radius:17px; padding:10px;
+  max-height:calc(100dvh - 76px); overflow:auto; overscroll-behavior:contain;
+  box-shadow:0 12px 44px #11051d47; scrollbar-width:thin;
+}
+#workspace-tools .profile-menu {min-width:154px; right:0}
+#workspace-tools .appearance-panel {width:min(264px,calc(100vw - 20px)); right:0}
+#workspace-tools .appearance-panel fieldset { margin:3px 0 9px; grid-template-columns:1fr 1fr; min-width:0 }
+#workspace-tools .appearance-panel legend { padding:3px 6px 6px; opacity:1; font-weight:650; color:var(--link-muted) }
+html[data-ui-theme] #workspace-tools :is(.appearance-panel,.profile-menu) button {
+  border:1px solid transparent; color:inherit; font-size:13px; font-weight:500; padding:10px 8px; background:transparent; border-radius:10px; gap:6px;
+}
+html[data-ui-theme] #workspace-tools :is(.appearance-panel,.profile-menu) button:is(:hover,:focus-visible,[aria-pressed=true]) {
+  background:var(--link-tint); border-color:var(--link-line); color:var(--link-paper)
+}
+#workspace-tools .appearance-panel b {color:var(--link-focus)}
+#workspace-tools .music-shortcut {justify-content:center; border-top-color:var(--link-line)}
+#workspace-tools .appearance-dot {flex:none}
+#workspace-tools .appearance-dot:is(.quiet,.full) {background:currentColor; color:var(--link-focus); clip-path:polygon(50% 0,64% 35%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 35%)}
+#workspace-tools .appearance-dot.quiet {opacity:.65;scale:.72;clip-path:circle(32%)}
+#workspace-tools :is(.profile-btn,.appearance-trigger)[aria-expanded=true],#workspace-tools .cir-search:focus-within {border-color:var(--link-focus)}
+#workspace-tools :is(button,select):focus-visible,#primary-sidebar a:focus-visible { outline:2px solid var(--link-focus); outline-offset:2px }
+@media(max-width:700px) {
+  #workspace-tools .appearance-panel { right:clamp(-65px, calc(100vw - 357px), 0px) }
+}
+
+/* Motion stays on painted children so fixed overlays and pointer targets do not jump. */
+@media screen and (prefers-reduced-motion:no-preference) {
+  html[data-link-motion=full] {
+    & #primary-sidebar .nav-light { transition:transform .4s var(--link-spring) }
+    & #primary-sidebar .nav-link :is(svg,span),& .fold-nav svg,& #workspace-tools .appearance-trigger svg {transition:transform .36s var(--link-spring),translate .24s var(--link-settle),rotate .4s var(--link-settle)}
+    & #primary-sidebar .nav-link:is(:hover,:focus-visible) svg { transform:rotate(-9deg) scale(1.15); color:#ffdbad }
+    & #primary-sidebar .nav-link.active svg { animation:link-icon .44s var(--link-spring) }
+    & #primary-sidebar .nav-link:hover span {translate:3px 0}
+    & .fold-nav:hover svg {translate:-2px 0}
+    & .fold-nav[aria-expanded=false]:hover svg {translate:2px 0}
+    & #workspace-tools .appearance-trigger:is(:hover,[aria-expanded=true]) svg { rotate:180deg }
+    & #workspace-tools :is(.cir-search,.profile-btn,.appearance-trigger,.profile-menu button,.appearance-panel button) {transition:box-shadow .2s,border-color .2s,background-color .18s,scale .18s var(--link-spring)}
+    & #workspace-tools :is(.cir-search,.profile-btn,.appearance-trigger):is(:hover,:focus-within) {border-color:var(--link-focus);box-shadow:0 2px 14px #f5c5ff30}
+    & #workspace-tools button:active {scale:.96}
+    & #workspace-tools .cir-search:focus-within .cir-search__icon {animation:link-icon .4s var(--link-spring)}
+    & #workspace-tools :is(.appearance-panel,.profile-menu) {transform-origin:top right;animation:link-unfold .26s var(--link-settle)}
+    & #workspace-tools :is(fieldset,.profile-menu button) {animation:link-arrive .28s var(--link-settle) backwards}
+    & #workspace-tools :is(fieldset,.profile-menu button):nth-child(2) {animation-delay:45ms}
+    & #workspace-tools :is(fieldset,.profile-menu button):nth-child(n+3) {animation-delay:90ms}
+    & .page-frame .page-slot.nav-reveal-enter-active {transition:opacity .24s var(--link-settle)}
+    & .page-frame .page-slot.nav-reveal-enter-from {opacity:.38}
+    & .page-frame .page-slot.nav-reveal-enter-active::after {
+      content:''; position:absolute; inset:0; background:linear-gradient(120deg,#e6a5ff24,#ffdfae1c,transparent 65%); pointer-events:none; animation:link-glow .24s ease-out forwards;
+    }
+    & [data-scene-direction] img {transition:translate .36s var(--link-spring),scale .36s var(--link-spring),filter .28s}
+    & [data-scene-direction=up] {--hop:0 -5px}
+    & [data-scene-direction=down] {--hop:0 5px}
+    & [data-scene-direction=left] {--hop:-5px 0}
+    & [data-scene-direction=right] {--hop:5px 0}
+    & [data-scene-direction]:is(:focus-visible,:hover) img {translate:var(--hop);filter:drop-shadow(0 2px 7px #ffcd7fc9)}
+    & [data-scene-direction]:active img {scale:.93}
+    & .help-chat__log article:last-child {animation:link-arrive .29s var(--link-settle)}
+    & :is(.classroom-dialog,.music-panel)[open],& #link-help-panel {animation:link-unfold .29s var(--link-settle)}
+    & #link-help-panel {transform-origin:bottom right}
+    & :is(.help-chat__form,.classroom-dialog,.classroom-page,.music-panel) button:enabled {transition:background-color .2s, border-color .2s, scale .2s var(--link-spring),box-shadow .2s}
+    & :is(.help-chat__form,.classroom-dialog,.classroom-page,.music-panel) button:enabled:active {scale:.96}
+    & .help-chat__form button:enabled:hover,& .class-btn.player-start:enabled:hover {box-shadow:0 0 20px #ffad6555}
+    & .help-chat__form :is(input,textarea):focus {border-color:var(--link-focus)}
+  }
+}
+@keyframes link-unfold {from{opacity:.35;translate:0 8px;scale:.95}}
+@keyframes link-arrive {from{opacity:.25;translate:0 8px}}
+@keyframes link-glow {to{opacity:0}}
+@keyframes link-icon {from{transform:rotate(-13deg) scale(.75)}}
+html[data-link-motion=quiet] :is(.hall-scene,.hall-scene button span,.tablet-focus-leave-active,.tablet-focus-leave-active .hall-scene,.fold-nav,.shell-tools *,.sidebar *) {transition:none!important;animation:none!important}
+
+/* Keep the classroom inside the very same viewport as the tablet through the zoom. */
+html[data-ui-theme] .app-shell.studio-ui:not(.protected-shell):has(.math-lobby:not(.review)) {
+  & .workspace { position:relative; padding:0!important }
+  & .topbar { position:absolute; inset:0 0 auto auto; margin:0; width:auto; min-height:0; padding:0; z-index:8; border:0 }
+  & :is(.page-frame,.page-slot) { height:100%; padding:0; overflow:hidden; border-radius:0 }
+  & .math-lobby { position:relative; padding:62px 10px 18px }
+}
+@media(min-width:851px) {
+  html[data-ui-theme] .studio-ui #workspace-content .math-lobby:not(.review) {
+    --tools-width:calc(232px + clamp(160px,22vw,300px));
+    padding:0; gap:0;
+    background:linear-gradient(#573854a6,#44354da6),url('/assets/warm-studio/classroom.png') center/cover;
+    & .lobby-header {
+      position:absolute; inset:8px var(--tools-width) auto 14px; z-index:3;
+      container-type:inline-size;
+      grid-template-columns:auto 1fr auto; gap:8px;
+    }
+    & .lobby-header :is(nav,.minor) {
+      background:var(--link-glass); color:var(--link-paper); border-color:var(--link-line);
+      box-shadow:inset 0 1px #fff2,0 3px 13px #23182933; backdrop-filter:blur(14px);
+    }
+    & .lobby-header nav {justify-self:center; min-height:42px; padding:4px}
+    & .lobby-header nav button {padding:.52em clamp(9px,3cqw,28px);font-size:clamp(13px,2.5cqw,16px)}
+    & .lobby-header .minor {padding:.6em .9em; min-height:40px; border-radius:24px}
+    & .lobby-header .minor:hover {border-color:var(--link-focus)}
+    & .lobby-body {gap:0;overflow:clip; grid-template-columns:minmax(0,1fr) clamp(340px,31vw,495px)}
+    & .math-scene {border-radius:0;overflow:visible;box-shadow:none;background:transparent}
+    & .class-paint {width:max(118cqw,150cqh);height:clamp(100cqh,76cqw,118cqh)}
+    & .class-paint::after {
+      content:'';position:absolute;left:100%;top:0;width:100%;height:100%;background:inherit;transform:scaleX(-1);
+    }
+    & .math-scene::before {right:-100%;background:linear-gradient(180deg,#33172d7a,transparent 16%,transparent 70%,#1d0a2730)}
+    & .setup {
+      position:relative; margin:64px 16px 20px 0;
+      backdrop-filter:blur(23px) saturate(118%);
+      background:linear-gradient(150deg,#674468de,#32243aef 58%,#633b5fde);
+      border-color:#fce3ce66; box-shadow:inset 0 1px 1px #ffe7c052,0 12px 36px #210c2844;
+    }
+    & .setup .launch {margin-inline:1% max(18%,62px)}
+    & .setup h2 {font-family:'STSong','SimSun',serif;letter-spacing:.14em}
+    & .chalk {top:10%}
+    & .seats span {border-radius:8px;box-shadow:inset 0 0 0 3px #32213975,0 3px 6px #30102538}
+  }
+  html[data-ui-theme=academy] .studio-ui #workspace-content .math-lobby:not(.review) .setup { background:linear-gradient(150deg,#f5f9ffed,#eef5ffdf) }
+  @container(max-width:725px) {
+    .studio-ui #workspace-content .lobby-header > .minor span,
+    .studio-ui #workspace-content .lobby-links .minor:last-child span {display:none}
+  }
+  @container(max-width:530px) {
+    .studio-ui #workspace-content .lobby-links .minor span {display:none}
+    html[data-ui-theme] .studio-ui #workspace-content .math-lobby:not(.review) .lobby-header .minor {width:38px; padding:0}
+  }
+  @container(max-width:416px) {
+    html[data-ui-theme] .studio-ui #workspace-content .math-lobby:not(.review) .lobby-header nav button {padding:.5em 5px}
+    html[data-ui-theme] .studio-ui #workspace-content .math-lobby:not(.review) .lobby-header nav svg {display:none}
+  }
+}
+@media(min-width:851px) and (max-width:1180px) {
+  html[data-ui-theme] .studio-ui #workspace-content .math-lobby:not(.review) {--tools-width:calc(136px + 22vw)}
+}
+@media(max-width:850px) {
+  .studio-ui #workspace-content .math-lobby:not(.review) .setup {padding-bottom:38px}
+  .studio-ui #workspace-content .math-lobby:not(.review) .launch {margin-right:55px}
+}
+html[data-ui-theme] #workspace-content .math-lobby .chalk h2 {color:#fff3d2}
+html[data-ui-theme] #workspace-content .math-lobby .setup h2 {display:flex;align-items:center;justify-content:center;gap:.55em;color:#fff1dc}
+html[data-ui-theme] #workspace-content .math-lobby .setup h2 svg {width:1.05em;height:1.05em;color:#ffcf95}
+html[data-ui-theme=academy] #workspace-content .math-lobby .setup :is(h2,h2 svg) {color:#264779}
+html[data-ui-theme=academy] #workspace-content .math-lobby .setup .strip {color:#264779}
+html[data-ui-theme] body:has(.course-desk,.archive-scene--full,.math-lobby) .help-dock .help-fab.digital-human-fab {
+  top:auto; bottom:9px; right:6px; width:76px; height:104px;
+}
+@media(max-width:850px){
+  html[data-ui-theme] body:has(.course-desk,.archive-scene--full,.math-lobby) .help-dock .help-fab.digital-human-fab {width:54px; height:74px;right:3px}
+  .app-shell.studio-ui #workspace-content .page-slot:has(.math-lobby:not(.review)) {padding-top:56px;box-sizing:border-box;background:var(--link-glass)}
+  .app-shell.studio-ui #workspace-content .math-lobby:not(.review) {padding-top:6px}
+  .studio-ui #workspace-content .math-lobby:not(.review) .hint {padding-right:34px}
+}
+@media(max-width:600px){
+  .studio-ui #workspace-content .math-lobby:not(.review) .setup {padding:12px;gap:8px}
+  .studio-ui #workspace-content .math-lobby:not(.review) .setup :is(input,textarea,select) {padding-block:.44em}
+  .studio-ui #workspace-content .math-lobby:not(.review) .launch {margin:0 44px 0 0}
+  .studio-ui #workspace-content .math-lobby:not(.review) .launch button {min-height:40px}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  html[data-link-motion=full] {
+    & .archive-cover-bag:is(:hover,:focus-visible) .archive-cover-thread {animation:archive-thread 1.4s ease-in-out infinite alternate}
+    & .archive-paper-report-overlay [role=link] .archive-paper-hit-area {transition:fill .25s,stroke .24s}
+    & .archive-paper-report-overlay [role=link]:is(:hover,:focus-visible) .archive-paper-hit-area {fill:#ffe3ab38;stroke:#cb7738;stroke-width:1.5}
+    & :is(.review-button,.archive-video-skip,.rag-form button,.gmq-report__back) {transition:box-shadow .22s,scale .22s var(--link-spring),translate .22s var(--link-settle)}
+    & :is(.review-button,.archive-video-skip,.rag-form button,.gmq-report__back):is(:hover,:focus-visible):not(:disabled) {translate:0 -2px;box-shadow:0 4px 15px #38234626}
+    & :is(.review-button,.rag-form button):active {scale:.97}
+    & :is(.rag-hits li,.review-session-meta,.rag-columns .glass,.help-chat__matches button) {animation:link-arrive .34s var(--link-settle) backwards}
+    & :is(.rag-hits li,.rag-columns .glass,.help-chat__matches button):nth-child(2) {animation-delay:55ms}
+    & :is(.rag-hits li,.help-chat__matches button):nth-child(n+3) {animation-delay:95ms}
+    & .help-dock .help-fab.digital-human-fab:is(:hover,:focus-visible) {filter:drop-shadow(0 0 8px #fed09c77) brightness(1.1)}
+  }
+}
+@keyframes archive-thread {from{rotate:-10deg}to{rotate:10deg}}
+html[data-ui-theme] .studio-ui .math-lobby dialog.classroom-dialog {
+  border-radius:22px; background:var(--link-glass); color:var(--link-paper);
+  border:1px solid var(--link-line); backdrop-filter:blur(27px) saturate(1.2);
+  box-shadow:0 22px 65px #1a0c244f,inset 0 1px #ffe6d739;
+}
+.math-lobby dialog.classroom-dialog::backdrop {background:#10092088;backdrop-filter:blur(4px)}
+.studio-ui .math-lobby dialog.classroom-dialog .dialog-close {
+  background:var(--link-tint); border:1px solid var(--link-line); width:34px; height:34px; border-radius:50%;
+}
+.studio-ui .math-lobby dialog.classroom-dialog .dialog-close:hover {color:var(--link-focus);border-color:currentColor}
+@media screen and (prefers-reduced-motion:no-preference) {
+  html[data-link-motion=full] .math-lobby .rubric-intro section {animation:link-arrive .35s var(--link-settle) backwards}
+  html[data-link-motion=full] .math-lobby .rubric-intro section:nth-of-type(2) {animation-delay:65ms}
+  html[data-link-motion=full] .math-lobby .rubric-intro section:nth-of-type(3) {animation-delay:130ms}
+}

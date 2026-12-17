@@ -5,7 +5,7 @@ export async function travelScene(event, router, destination, direction) {
   event.preventDefault()
   const root = document.documentElement
   if (root.dataset.deskTravel) return
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (root.dataset.linkMotion === 'quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return router.push(destination)
   }
   root.dataset.deskTravel = direction
