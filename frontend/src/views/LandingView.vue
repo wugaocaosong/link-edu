@@ -117,7 +117,7 @@
           ref="loginVideo"
           class="login-bg-video"
           data-src="/assets/login-bg-lite.mp4"
-          poster="/assets/login-bg.png"
+          :poster="loginVisible ? '/assets/login-bg.png' : undefined"
           muted
           loop
           playsinline
@@ -138,7 +138,7 @@
         <section class="login-experience" aria-label="LINK 平台栏目介绍" aria-roledescription="carousel">
           <Transition name="login-slide">
             <article :key="loginSlides[activeLoginSlide].id" class="login-experience-slide">
-              <img class="login-experience-image" :src="loginSlides[activeLoginSlide].image" :alt="loginSlides[activeLoginSlide].alt" :fetchpriority="activeLoginSlide===0?'high':'auto'" />
+              <img class="login-experience-image" :src="loginVisible ? loginSlides[activeLoginSlide].image : undefined" :alt="loginSlides[activeLoginSlide].alt" :fetchpriority="activeLoginSlide===0?'high':'auto'" />
               <div class="login-experience-shade" aria-hidden="true"></div>
               <div class="login-experience-top"><img src="/assets/link-seal.svg" alt="" /><span>临客 LINK</span><small>{{ String(activeLoginSlide+1).padStart(2,'0') }} / {{ String(loginSlides.length).padStart(2,'0') }}</small></div>
               <div class="login-experience-copy">
@@ -268,6 +268,7 @@ const loginSlides = [
   {id:'growth',label:'成长档案',eyebrow:'YOUR TEACHING JOURNEY',title:'看见每一次练习留下的成长。',description:'保存试讲与评价记录，回看过程，持续完善教学实践。',image:'/assets/growth-archive-desk-scene.webp',alt:'LINK 成长档案栏目：个人成长档案桌面场景'},
 ]
 let loginSlideTimer = null
+const loginVisible = ref(false)
 const loginVideo = ref(null)
 const loginBg = ref(null)
 const loginHaze = ref(null)
@@ -280,6 +281,7 @@ let heroSequence = 0
 async function playFilm() {
   if (filmOpen.value) return
   filmOpen.value = true
+  pauseLoginSlides()
   heroSequence++
   clearGreetWatch()
   // 暂停播放不会终止后台的分段下载。观影时只保留静态封面。
@@ -295,6 +297,7 @@ async function playFilm() {
 }
 function closeFilm() {
   filmOpen.value = false
+  startLoginSlides()
   const greet = heroGreet.value
   if (!greet) return
   greet.src = '/assets/hero-greet.mp4'
@@ -523,7 +526,7 @@ function feedback(target) {
 function setLoginSlide(index){activeLoginSlide.value=(index+loginSlides.length)%loginSlides.length}
 function stepLoginSlide(delta){setLoginSlide(activeLoginSlide.value+delta);startLoginSlides()}
 function pauseLoginSlides(){clearInterval(loginSlideTimer);loginSlideTimer=null}
-function startLoginSlides(){pauseLoginSlides();if(document.visibilityState==='visible')loginSlideTimer=window.setInterval(()=>setLoginSlide(activeLoginSlide.value+1),4000)}
+function startLoginSlides(){pauseLoginSlides();if(loginVisible.value && !filmOpen.value && document.visibilityState==='visible')loginSlideTimer=window.setInterval(()=>setLoginSlide(activeLoginSlide.value+1),4000)}
 function handleLoginSlideVisibility(){if(document.visibilityState==='visible')startLoginSlides();else pauseLoginSlides()}
 function toggleMenu(event) { menuOpen.value = !menuOpen.value; feedback(event.currentTarget) }
 function selectRole(nextRole, event) { role.value = nextRole; feedback(event.currentTarget) }
@@ -545,6 +548,10 @@ function switchMode(event) {
 function playLoginVideo() {
   const video = loginVideo.value
   if (!video || filmOpen.value) return
+  if (!loginVisible.value) {
+    loginVisible.value = true
+    startLoginSlides()
+  }
   if (!video.hasAttribute('src')) video.src = video.dataset.src
   video.muted = true
   video.defaultMuted = true
