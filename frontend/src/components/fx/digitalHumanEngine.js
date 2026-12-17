@@ -27,8 +27,11 @@ export async function createDigitalHuman(host, { policy, onReady, signal }) {
   }
   function resize(){
     if(disposed)return
-    const {width,height}=host.getBoundingClientRect()
-    canvas.width=Math.max(1,Math.round(width));canvas.height=Math.max(1,Math.round(height));wake()
+    // Transformed rectangles include the current lean or panel animation.
+    const size=Math.min(host.clientWidth,host.clientHeight)
+    if(!size)return
+    if(canvas.width!==size||canvas.height!==size)canvas.width=canvas.height=size
+    wake()
   }
   const observer=new ResizeObserver(resize);observer.observe(host)
   const handle={

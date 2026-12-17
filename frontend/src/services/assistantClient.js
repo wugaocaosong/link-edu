@@ -1,6 +1,7 @@
 // Transport owns no classroom records; every payload is scoped to one assistant session.
 import { ClassroomAudio } from './classroomAudio.js'
 export class AssistantClient {
+  replyPreference = ''
   constructor({api,onEvent,Audio=ClassroomAudio,Socket=WebSocket,depth='brief'}) { this.api=api;this.onEvent=onEvent;this.Audio=Audio;this.Socket=Socket;this.style='warm';this.depth=depth==='detailed'?'detailed':'brief';this.epoch=0;this.attachmentEpoch=0;this.cancelled=new Set() }
   send(type,payload={}) { if(this.socket?.readyState===1&&this.session)this.socket.send(JSON.stringify({type,session_id:this.session,...payload})) }
   async sendAttachment(type,file,text,requestId) {
@@ -47,7 +48,16 @@ export class AssistantClient {
         socket.onmessage=({data:raw})=>{
           if(epoch!==this.epoch)return
           let event;try{event=JSON.parse(raw)}catch{return}
-          if(event.type==='ready'){this.session=event.session_id;clearTimeout(timer);this.rejectConnect=null;this.send('style',{style:this.style});if(this.depth!==issuedDepth)this.send('depth',{depth:this.depth});resolve();return}
+          if(event.type==='ready'){
+            this.session=event.session_id
+            clearTimeout(timer)
+            this.rejectConnect=null
+            this.send('style',{style:this.style})
+            if(this.depth!==issuedDepth)this.send('depth',{depth:this.depth})
+            if(this.replyPreference)this.send('reply_preference',{value:this.replyPreference})
+            resolve()
+            return
+          }
           if(event.type==='error'&&!this.session){clearTimeout(timer);reject(new Error(event.message));return}
           this.receive(event)
         }
@@ -88,6 +98,10 @@ export class AssistantClient {
   }
   setStyle(style){this.style=style==='calm'?'calm':'warm';this.send('style',{style:this.style})}
   setDepth(depth){this.depth=depth==='detailed'?'detailed':'brief';this.send('depth',{depth:this.depth})}
+  setReplyPreference(value){
+    this.replyPreference=value
+    this.send('reply_preference',{value})
+  }
   interrupt(){this.attachmentEpoch++;if(this.turn){this.cancelled.add(this.turn);this.audio?.cancel(this.turn)}this.send('cancel');this.onEvent({type:'state',state:this.mode==='voice'?'listening':'idle'})}
   stop(){this.epoch++;this.attachmentsAvailable=false;this.rejectConnect?.();this.rejectConnect=null;this.send('stop');this.session=null;this.turn=null;this.cancelled.clear();const socket=this.socket;this.socket=null;if(socket){socket.onclose=null;socket.close()}const audio=this.audio;this.audio=null;audio?.close();this.onEvent({type:'level',level:0})}
 }

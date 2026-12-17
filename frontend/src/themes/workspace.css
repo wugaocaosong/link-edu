@@ -1,4 +1,4 @@
-/* Workspace refinements. Studio is scoped explicitly; original layouts remain selectable. */
+/* Workspace refinements for the teaching studio. */
 :root {
   --workspace-ink: #f4eff8;
   --workspace-muted: #b8adc5;
@@ -44,7 +44,7 @@ button:disabled { cursor: not-allowed; }
   border: 1px solid var(--workspace-border); border-radius: 14px;
   background: var(--workspace-surface); box-shadow: 0 12px 32px #0003;
 }
-.appearance-panel .theme-switcher, .appearance-panel .ui-version-switch,
+.appearance-panel .theme-switcher,
 .appearance-panel .theme-compact, .appearance-panel select { width: 100%; max-width: none; }
 .appearance-panel .theme-error { white-space: normal; }
 .mobile-logout { display: none; }

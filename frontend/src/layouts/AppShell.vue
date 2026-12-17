@@ -1,20 +1,10 @@
 <template>
-  <main v-ambient-ui="!isAcademy && !isStudio" class="dashboard app-shell" :class="{ immersive: immersive, 'sidebar-folded': sidebarFolded, 'protected-shell': protectedShell, 'studio-ui': isStudio, 'account-shell': accountPage, 'desk-fullscreen': isStudio && (['/courses','/dashboard','/growth'].includes(route.path) || archiveCoverPage) }">
+  <main class="dashboard app-shell studio-ui" :class="{ immersive: immersive, 'sidebar-folded': sidebarFolded, 'protected-shell': protectedShell, 'account-shell': accountPage, 'desk-fullscreen': (['/courses','/dashboard','/growth'].includes(route.path) || archiveCoverPage) }">
     <a class="skip-content" href="#workspace-content">跳到页面内容</a>
-    <AmbientVideo
-      v-if="!immersive && !protectedShell && !isAcademy && !isStudio"
-      class="app-shell-bg-video"
-      source="/assets/login-bg-lite.mp4"
-      fallback-source="/assets/login-bg.mp4"
-      poster="/assets/login-bg.png"
-      aria-hidden="true"
-    />
-    <div v-if="!immersive && !protectedShell && !isAcademy && !isStudio" class="app-shell-bg-shade" aria-hidden="true"></div>
-    <Aurora v-if="!isAcademy && !isStudio" />
     <aside id="primary-sidebar" class="sidebar">
       <BrandMark home-link />
       <nav aria-label="主导航">
-        <i v-if="isStudio && activeIndex >= 0" class="nav-light" aria-hidden="true" :style="{ '--slot': activeIndex }"></i>
+        <i v-if="activeIndex >= 0" class="nav-light" aria-hidden="true" :style="{ '--slot': activeIndex }"></i>
         <router-link
           v-for="item in nav"
           :key="item.to"
@@ -25,10 +15,8 @@
           :aria-current="isActive(item.to) ? 'page' : undefined"
         ><svg class="academy-nav-icon shell-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="item.icon" /></svg><span>{{ item.label }}</span></router-link>
       </nav>
-      <StudioConstellation v-if="isStudio" />
+      <StudioConstellation />
       <div class="side-bottom">
-        <p v-if="isAcademy && !isStudio" class="academy-motto">先临课<br />再上课<small>把每一次练习，变成经验。</small></p>
-
         <button type="button" @click="logout">退出登录</button>
       </div>
     </aside>
@@ -133,25 +121,19 @@ const productsOpen = ref(false)
 import BrandMark from '../components/BrandMark.vue'
 import HelpChat from '../components/HelpChat.vue'
 import OnboardingTour from '../components/OnboardingTour.vue'
-import Aurora from '../components/fx/Aurora.vue'
-import AmbientVideo from '../components/fx/AmbientVideo.vue'
 import UserPortrait from '../components/UserPortrait.vue'
 import MusicPanel from '../components/MusicPanel.vue'
 import { mountMusic, musicPanel } from '../services/studioMusic.js'
-import { UI_VERSIONS, useUiVersion } from '../utils/uiVersion.js'
 import { UI_THEMES, useUiTheme } from '../utils/uiTheme.js'
-import { ambientUi as vAmbientUi } from '../utils/ambientUi.js'
 import { useAuthStore } from '../stores/auth'
 import { buildSearchLocation } from '../utils/navigation'
 import { classroomHelpKey } from '../utils/classroomHelpContext.js'
 
 const route = useRoute()
-const { isStudio, version, setVersion } = useUiVersion()
-const { isAcademy, theme, setTheme } = useUiTheme()
+const { theme, setTheme } = useUiTheme()
 const appearanceError = ref('')
 const appearanceGroups = computed(() => [
   { label:'配色', options:UI_THEMES, current:theme.value, apply:setTheme },
-  { label:'界面', options:UI_VERSIONS, current:version.value, apply:setVersion },
   { label:'动效', options:MOTION_OPTIONS, current:motionMode.value, apply:setMotionMode },
 ])
 function applyAppearance(group, id) {

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AssistantClient } from '../src/services/assistantClient.js'
+import { readReplyPreference, saveReplyPreference, REPLY_PREFERENCE_LIMIT } from '../src/services/assistantPreference.js'
 import { tourKey,tourSeen,saveTour } from '../src/utils/onboarding.js'
 globalThis.location={href:'http://localhost:5188/'}
 class Socket {
@@ -21,6 +22,45 @@ class Audio {
 }
 const api={get:async()=>({data:{text_available:true,voice_available:true}}),post:async()=>({data:{ticket:'short-lived'}})}
 function setup(overrides={}){const events=[];const client=new AssistantClient({api,onEvent:e=>events.push(e),Socket,Audio,...overrides});return{client,events}}
+test('reply preferences are isolated per signed in user, validated and removable',()=>{
+ const storage=new Map()
+ const previous=globalThis.localStorage
+ globalThis.localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}
+ try {
+  saveReplyPreference(8,'  给一个数学例子 🌙  ')
+  assert.equal(readReplyPreference(8),'给一个数学例子 🌙')
+  assert.equal(readReplyPreference(9),'')
+  assert.equal(readReplyPreference(null),'')
+  assert.throws(()=>saveReplyPreference(null,'不要跨账号保存'))
+  assert.throws(()=>saveReplyPreference(8,'x'.repeat(REPLY_PREFERENCE_LIMIT+1)))
+  saveReplyPreference(9,'用低年级学生能听懂的话')
+  saveReplyPreference(8,'')
+  assert.equal(readReplyPreference(8),'')
+  assert.equal(readReplyPreference(9),'用低年级学生能听懂的话')
+ } finally {
+  if(previous===undefined)delete globalThis.localStorage
+  else globalThis.localStorage=previous
+ }
+})
+test('reply preference follows socket authentication, replays on reconnect and never cancels speech',async()=>{
+ const {client}=setup()
+ client.setReplyPreference('多举例')
+ await client.start('voice')
+ const {audio,socket,session}=client
+ assert.deepEqual(socket.sent[0],{ticket:'short-lived'})
+ assert.deepEqual(socket.sent.at(-1),{type:'reply_preference',session_id:session,value:'多举例'})
+ client.turn='current'
+ client.setReplyPreference('用反问句')
+ assert.equal(audio,client.audio)
+ assert.equal(client.turn,'current')
+ assert.deepEqual(audio.cancelled,[])
+ assert.equal(socket.sent.at(-1).value,'用反问句')
+ await client.start('text')
+ assert.equal(client.socket.sent.at(-1).value,'用反问句')
+ client.setReplyPreference('')
+ assert.deepEqual(client.socket.sent.at(-1),{type:'reply_preference',session_id:client.session,value:''})
+ client.stop()
+})
 test('voice uses first-frame ticket, session IDs and natural 1x playback',async()=>{const{client}=setup();await client.start('voice');assert.equal(client.audio.options.playbackRate,1);assert.ok(!client.socket.url.includes('ticket'));assert.equal(client.socket.sent[0].ticket,'short-lived');client.send('text',{text:'问题'});assert.equal(client.socket.sent.at(-1).session_id,client.session);client.stop()})
 test('cancelled and old-session audio cannot animate or play',async()=>{const{client}=setup();await client.start('voice');const socket=client.socket,session_id=client.session;socket.event({type:'recognition',session_id,turn_id:'t1',final:true,text:'测试'});socket.event({type:'audio',session_id,turn_id:'t1',audio:'AAAA',rate:24000});assert.equal(client.audio.chunks.length,1);client.interrupt();socket.event({type:'audio',session_id,turn_id:'t1',audio:'AAAA'});socket.event({type:'audio',session_id:'old',turn_id:'t1',audio:'AAAA'});assert.equal(client.audio.chunks.length,1);client.stop()})
 test('close releases microphone/playback and socket; text never starts capture',async()=>{const{client}=setup();await client.start('voice');const audio=client.audio,socket=client.socket;client.stop();assert.ok(audio.closed&&socket.closed);await client.start('text');assert.equal(client.audio,null);client.stop()})

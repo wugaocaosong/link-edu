@@ -52,7 +52,8 @@ const marks = { notes: '？', thinking: '💡', sleep: 'z', startled: '!', encou
 
 <style scoped>
 .assistant-character { position:relative; display:block; width:100%; height:100%; pointer-events:none; container-type:inline-size; }
-.assistant-body { position:absolute; inset:0; transform-origin:50% 86%; transition:transform .18s ease-out; }
+/* Each atlas frame is square. Keep that ratio even inside a taller hit area. */
+.assistant-body { position:absolute; inset:0; margin:auto; width:100%; height:100cqw; transform-origin:50% 86%; transition:transform .18s ease-out; }
 .assistant-mark {
   display:grid; place-items:center; position:absolute; top:-5%; right:1%; min-width:1.4em; height:1.4em;
   border-radius:50%; background:#493057; color:#fff1ff; font-size:clamp(12px, 27cqw, 21px); font-weight:700;
@@ -103,7 +104,7 @@ const marks = { notes: '？', thinking: '💡', sleep: 'z', startled: '!', encou
 [data-character-pose="encourage"] .assistant-body { animation:assistant-encourage .65s ease-in-out 3; }
 [data-character-pose="cheer"] .assistant-body { animation:assistant-encourage .42s ease-in-out 4; }
 @keyframes assistant-pop { from { opacity:0; transform:translateY(5px) scale(.65); } }
-@keyframes assistant-breathe { 50% { transform:rotate(-7deg) scaleY(.91); } }
+@keyframes assistant-breathe { 50% { transform:translateY(2%) rotate(-5deg); } }
 @keyframes assistant-doze { 45%,70% { transform:translate(3px,-6px); } }
 @keyframes assistant-light { 50% { box-shadow:0 0 12px #ffd893a0; } }
 @keyframes assistant-scribble { to { transform:rotate(-3deg); } }

@@ -47,6 +47,10 @@
           </div>
         </div>
         <div class="hero-nav-right">
+          <button class="watch-film motion-control" aria-label="观看演示" aria-haspopup="dialog" @click="playFilm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.8 16.5 12 10 16.2Z" fill="currentColor"/></svg>
+            <span>观看演示</span>
+          </button>
           <button class="outline motion-control" @click="goLogin">进入临客</button>
         </div>
       </header>
@@ -137,7 +141,7 @@
             <article :key="loginSlides[activeLoginSlide].id" class="login-experience-slide">
               <img class="login-experience-image" :src="loginSlides[activeLoginSlide].image" :alt="loginSlides[activeLoginSlide].alt" :fetchpriority="activeLoginSlide===0?'high':'auto'" />
               <div class="login-experience-shade" aria-hidden="true"></div>
-              <div class="login-experience-top"><img src="/assets/brand-icon.png" alt="" /><span>临客 LINK</span><small>{{ String(activeLoginSlide+1).padStart(2,'0') }} / {{ String(loginSlides.length).padStart(2,'0') }}</small></div>
+              <div class="login-experience-top"><img src="/assets/link-seal.svg" alt="" /><span>临客 LINK</span><small>{{ String(activeLoginSlide+1).padStart(2,'0') }} / {{ String(loginSlides.length).padStart(2,'0') }}</small></div>
               <div class="login-experience-copy">
                 <p>{{ loginSlides[activeLoginSlide].eyebrow }}</p>
                 <h2>{{ loginSlides[activeLoginSlide].title }}</h2>
@@ -160,7 +164,7 @@
           <div class="login-card-noise" aria-hidden="true"></div>
           <div class="login-card-inner">
           <div class="login-card-head">
-            <img class="login-card-logo" src="/assets/brand-icon.png" alt="" width="28" height="28" draggable="false" />
+            <img class="login-card-logo" src="/assets/link-seal.svg" alt="" width="28" height="28" draggable="false" />
             <h1>{{ resetOpen ? '重置密码' : authMode === 'login' ? '欢迎回来！' : '创建账号' }}</h1>
 
           </div>
@@ -226,6 +230,14 @@
       </div>
     </section>
   </main>
+  <dialog class="link-film" ref="film" aria-label="临客 LINK 产品演示" @click.self="film.close()" @close="filmOpen=false">
+    <div v-if="filmOpen">
+      <button class="film-close" type="button" autofocus aria-label="关闭演示" @click="film.close()">×</button>
+      <video controls autoplay playsinline aria-label="从一次提问到课后复练" :src="filmSource">
+        <track kind="captions" srclang="zh" label="简体中文" src="/assets/link-story-20261217.vtt" />
+      </video>
+    </div>
+  </dialog>
   <a v-if="adminLoginUrl" class="landing-admin-link" :href="adminLoginUrl">管理员入口</a>
 </template>
 
@@ -261,6 +273,14 @@ const loginVideo = ref(null)
 const loginBg = ref(null)
 const loginHaze = ref(null)
 const loginNav = ref(null)
+const filmSource = '/assets/link-story-20261217.mp4'
+const film = ref(null)
+const filmOpen = ref(false)
+async function playFilm() {
+  filmOpen.value = true
+  await nextTick()
+  film.value?.showModal()
+}
 const heroGreet = ref(null)
 const heroHair = ref(null)
 const menuOpen = ref(false)
@@ -742,6 +762,22 @@ async function resetPassword() {
 </script>
 
 <style scoped>
+.watch-film { display:inline-flex;align-items:center;gap:8px;min-height:42px;justify-content:center;padding:0 14px;border:1px solid #fff3;border-radius:28px;font-size:14px;font-weight:600;background:#171325a8;color:#fff8ef;cursor:pointer;transition:background .22s,border-color .22s }
+.watch-film:hover,.watch-film:focus-visible {border-color:#ffc38c;background:#462745}
+.link-film {padding:0;background:transparent;overflow:visible;border:0;margin:auto;width:min(92vw,1360px,143vh);max-height:90dvh;color:white}
+.link-film::backdrop {background:#080311e8;backdrop-filter:blur(12px)}
+.link-film video {display:block;width:100%;aspect-ratio:16/9;background:#100c18;border-radius:14px;box-shadow:0 18px 85px #0009}
+.film-close {position:absolute;right:4px;bottom:calc(100% + 5px);border:1px solid #fff8;background:#241932;width:36px;height:36px;border-radius:50%;font-size:24px;color:white;cursor:pointer}
+@media(max-width:600px){.watch-film span{display:none}.watch-film{width:38px;padding:0;min-height:38px}.hero-nav .hero-nav-right{margin-left:0;gap:6px}}
+@media(max-width:370px){
+  .hero-nav { left:14px;right:14px }
+  .hero-nav-left { gap:4px }
+  .hero-nav :deep(.link-wordmark){width:44px}
+  .hero-nav :deep(.link-seal){width:32px;height:32px}
+  .hero-nav .outline {padding-inline:10px}
+}
+@media(max-height:450px){.link-film{width:min(90vw,130dvh)}}
+
 .password-reset-hint{margin:0;color:#c4bac9;font-size:13px;line-height:1.6;}
 .landing-admin-link {
   position: fixed;

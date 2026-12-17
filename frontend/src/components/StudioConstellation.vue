@@ -18,9 +18,9 @@
         <path d="m149 36-5 8 1-10 25-18Z" fill="#ad7398"/>
       </g>
       <g class="studio-stars">
-        <use href="#link-starlight" x="36" y="87"/><use href="#link-starlight" x="163" y="91"/>
-        <use href="#link-starlight" x="106" y="64"/><use href="#link-starlight" x="78" y="153"/>
-        <use href="#link-starlight" x="67" y="35"/><use href="#link-starlight" x="143" y="147"/>
+        <g transform="translate(36 87)"><use href="#link-starlight"/></g><g transform="translate(163 91)"><use href="#link-starlight"/></g>
+        <g transform="translate(106 64)"><use href="#link-starlight"/></g><g transform="translate(78 153)"><use href="#link-starlight"/></g>
+        <g transform="translate(67 35)"><use href="#link-starlight"/></g><g transform="translate(143 147)"><use href="#link-starlight"/></g>
       </g>
       <g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M100 185q-10-13-35-13l4 19q20-2 31 7 11-9 31-7l4-19q-25 0-35 13v12" fill="currentColor" fill-opacity=".15"/>
@@ -35,12 +35,12 @@
 .studio-sky svg { display:block; width:100%; max-height:100%; margin-bottom:8px }
 .studio-stars { filter:drop-shadow(0 0 4px #ffc885) }
 .studio-stars use { transform-origin:center; transform-box:fill-box }
-.studio-stars use:nth-child(even) { scale:.6 }
+.studio-stars g:nth-child(even) use { scale:.6 }
 @media (prefers-reduced-motion:no-preference) {
   html[data-link-motion=full] .studio-plane { animation:sky-plane 5.8s ease-in-out infinite; transform-origin:150px 35px }
   html[data-link-motion=full] .studio-stars use { animation:sky-glint 3.5s ease-in-out infinite alternate }
-  html[data-link-motion=full] .studio-stars use:nth-child(2n) {animation-delay:-2s}
-  html[data-link-motion=full] .studio-stars use:nth-child(3n) {animation-delay:-4s}
+  html[data-link-motion=full] .studio-stars g:nth-child(2n) use {animation-delay:-2s}
+  html[data-link-motion=full] .studio-stars g:nth-child(3n) use {animation-delay:-4s}
 }
 @keyframes sky-plane {50%{transform:translate(-9px,9px) rotate(12deg)}}
 @keyframes sky-glint {from{opacity:.35;transform:scale(.65)}to{opacity:1;transform:scale(1.14) rotate(30deg)}}

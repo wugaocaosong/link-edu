@@ -20,6 +20,8 @@ test('copy and contact actions expose real failure states', () => {
 
 test('settings are loaded and saved through the persistent browser preference helpers', () => {
   assert.match(view, /reactive\(loadSettings\(\)\)/)
-  assert.match(view, /saveSettings\(\{ \.\.\.settings \}\)/)
+  // A single change must not overwrite a newer theme or assistant setting from another surface.
+  assert.match(view, /saveSettings\(\{ \[key\]: value \}\)/)
+  assert.match(view, /setSetting\('uiFont', font\.id\)/)
   assert.match(view, /resetSettings\(\)/)
 })

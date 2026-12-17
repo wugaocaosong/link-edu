@@ -22,5 +22,9 @@ onUnmounted(()=>{disposed=true;abort.abort();clearTimeout(timer);unsubscribe?.()
 <template><span class="digital-human" aria-hidden="true"><PixelSprite v-show="!ready||!animate" character="assistant" /><span ref="host" class="digital-human__canvas" :class="{ready:ready&&animate}" /></span></template>
 <style scoped>
 .digital-human{display:block;position:relative;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 5px 8px #40305a26)}
-.digital-human > .pixel-sprite,.digital-human__canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.digital-human__canvas{opacity:0}.digital-human__canvas.ready{opacity:1}.digital-human__canvas :deep(canvas){display:block;width:100%;height:100%;image-rendering:pixelated}
+/* Match drawPixelSprite's 94% footprint while loading, quiet or in reduced motion. */
+.digital-human > .pixel-sprite{position:absolute;inset:3%;width:94%;height:94%}
+.digital-human__canvas{position:absolute;inset:0;opacity:0}
+.digital-human__canvas.ready{opacity:1}
+.digital-human__canvas :deep(canvas){display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 </style>

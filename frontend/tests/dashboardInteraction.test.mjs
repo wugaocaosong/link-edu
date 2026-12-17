@@ -21,9 +21,6 @@ function createDashboard(overrides = {}) {
   const router = { push: mock.fn() }
   const imports = {
     '../components/TagWall.vue': {},
-    '../components/PaperTitle.vue': {},
-    '../components/PixelClassPreview.vue': {},
-    '../utils/uiVersion.js': { useUiVersion: () => ({ isStudio: vue.ref(true) }) },
     vue: { ...vue, onMounted() {}, onUnmounted() {} },
     'vue-router': { useRouter: () => router },
     'echarts/core': { use() {} },
@@ -37,8 +34,6 @@ function createDashboard(overrides = {}) {
     '../utils/dashboardState': dashboardState,
     '../utils/useReducedMotion.js': { useReducedMotion },
     '../utils/uiTheme.js': uiTheme,
-    '../components/AcademyStudents.vue': {},
-    '../components/LearnMoreButton.vue': {},
     '../components/SummaryCard.vue': {},
   }
   const module = { exports: {} }

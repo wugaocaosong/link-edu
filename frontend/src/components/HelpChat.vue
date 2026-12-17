@@ -11,6 +11,7 @@ import { useHelpPosition } from '../utils/useHelpPosition.js'
 import { startTour } from '../utils/onboarding.js'
 import { useAuthStore } from '../stores/auth.js'
 import { loadSettings, saveSettings } from '../utils/settings.js'
+import { REPLY_PREFERENCE_LIMIT, readReplyPreference, saveReplyPreference, validReplyPreference } from '../services/assistantPreference.js'
 import faqs from '../data/systemGuide.json'
 import AssistantCharacter from './AssistantCharacter.vue'
 import '../help-chat.css'
@@ -205,6 +206,23 @@ function rememberPractice(result,text){
   void api.post('/assistant/profile/practice',{topic:entry.topic,consecutive_incomplete:2},{skipBusy:true}).catch(()=>{})
 }
 const style=ref(loadSettings().assistantStyle)
+const replyPreference=ref(''), preferenceDraft=ref(''), preferenceStatus=ref('')
+function applyReplyPreference(value){
+ if(!auth.user?.id)return
+ if(!validReplyPreference(value)){
+  preferenceStatus.value='请缩短提示词或移除特殊控制字符。'
+  return
+ }
+ const next=value.trim()
+ try{
+  saveReplyPreference(auth.user.id,next)
+  preferenceStatus.value=next?'已保存，下次问答生效。':'已清空，下次问答恢复默认。'
+ }catch{
+  preferenceStatus.value='浏览器未能保存更改，仅在本次访问生效。'
+ }
+ replyPreference.value=preferenceDraft.value=next
+ client.setReplyPreference(next)
+}
 const depth=ref(loadSettings().assistantDepth),animation=ref(loadSettings().assistantAnimation)
 const reducedMotion=useReducedMotion()
 const animateCharacter=computed(()=>motionEnabled(animation.value,reducedMotion.value))
@@ -342,6 +360,7 @@ const shortcuts=[{key:'prepare',label:'课前准备'},{key:'settings',label:'设
 const matches=computed(()=>{const key=query.value.trim();return faqs.filter(item=>!key||`${item.q}${item.a}`.includes(key))})
 function eventReceived(event){
  if(interviewOnline.receive(event))return
+ if(event.type==='reply_preference_rejected'){preferenceStatus.value='服务未接受本次设置，请检查提示词。';return}
  if(event.type==='level'){level.value=event.level;return}
  if(event.type==='state'){connectionError.value='';status.value=event.state}
  if(event.type==='recognition'){
@@ -562,6 +581,12 @@ watch(()=>auth.user?.id,()=>{clearTimeout(interruptionTimer);interruptionTimer=n
 watch([open,plansOpen],([opened,showPlans])=>{if(opened&&showPlans)void loadPlans()})
 watch(historyOpen,value=>{if(value)void loadSavedMistakes()})
 watch(()=>auth.user?.id,()=>{savedMistakes.value=[];latestToolQuestion=''})
+watch(()=>auth.user?.id,id=>{
+ toolsOpen.value=false
+ preferenceStatus.value=''
+ replyPreference.value=preferenceDraft.value=readReplyPreference(id)
+ client.setReplyPreference(replyPreference.value)
+},{immediate:true})
 onMounted(()=>{window.addEventListener('link-help',openFromEvent);window.addEventListener('link:classroom-capture',captureStarted);document.addEventListener('visibilitychange',hidden);document.addEventListener('fullscreenchange',fullscreenChanged);document.addEventListener('keydown',escapePanel,true)})
 onUnmounted(()=>{stopVoice();window.removeEventListener('link-help',openFromEvent);window.removeEventListener('link:classroom-capture',captureStarted);document.removeEventListener('visibilitychange',hidden);document.removeEventListener('fullscreenchange',fullscreenChanged);document.removeEventListener('keydown',escapePanel,true)})
 </script>
@@ -585,9 +610,25 @@ onUnmounted(()=>{stopVoice();window.removeEventListener('link-help',openFromEven
    <button type="button" :disabled="sending||!!attachment||status==='connecting'" @click="topic=suggestedTopic;selectPractice('structured')">继续练{{ suggestedTopic }}题</button>
   </div>
   <div class="help-chat__guide"><p>{{ guidance }}</p><div class="help-chat__shortcuts"><template v-if="inLesson"><button v-for="item in shortcuts" :key="item.key" type="button" @click="runAction(item.key)">{{ item.label }}</button></template><button type="button" :disabled="context?.active" @click="replay">新手引导</button></div></div>
-  <div class="assistant-style" role="group" aria-label="阿贝贝老师语言风格"><button type="button" :aria-pressed="style==='warm'" @click="changeStyle('warm')">温暖</button><button type="button" :aria-pressed="style==='calm'" @click="changeStyle('calm')">冷静</button></div>
-  <div class="assistant-style" role="group" aria-label="阿贝贝老师回复篇幅"><button type="button" :aria-pressed="depth==='brief'" @click="changeDepth('brief')">简洁</button><button type="button" :aria-pressed="depth==='detailed'" @click="changeDepth('detailed')">详细</button></div>
-  <label><input type="checkbox" :checked="animation" @change="changeAnimation($event.target.checked)"> 角色动画<span v-if="reducedMotion">（系统已减少动态效果）</span></label>
+  <details v-if="auth.user?.id" class="assistant-preference" @toggle="$event.target.open && $event.target.scrollIntoView({block:'start'})">
+   <summary>自定义阿贝贝老师<span>{{ replyPreference ? '已启用' : '默认' }}</span></summary>
+   <label for="assistant-preference-text">我的提示词</label>
+   <textarea id="assistant-preference-text" v-model="preferenceDraft" :maxlength="REPLY_PREFERENCE_LIMIT"
+    rows="3" aria-describedby="assistant-preference-hint" @input="preferenceStatus=''"
+    placeholder="例如，讲解数学概念时，先举一个生活中的例子，再给我一句可以问学生的话。" />
+   <p id="assistant-preference-hint">按账号保存在本机，在线文字和语音问答时发送给模型。系统规则优先，评分标准不变。请勿填写隐私信息。</p>
+   <div class="assistant-preference__actions">
+    <span>{{ preferenceDraft.length }} / {{ REPLY_PREFERENCE_LIMIT }}</span>
+    <button type="button" :disabled="!replyPreference&&!preferenceDraft" @click="applyReplyPreference('')">清空</button>
+    <button type="button" :disabled="preferenceDraft===replyPreference" @click="applyReplyPreference(preferenceDraft)">保存提示词</button>
+   </div>
+   <p v-if="preferenceStatus" role="status">{{ preferenceStatus }}</p>
+  </details>
+  <div class="assistant-preference-row">
+   <div class="assistant-style" role="group" aria-label="阿贝贝老师语言风格"><button type="button" :aria-pressed="style==='warm'" @click="changeStyle('warm')">温暖</button><button type="button" :aria-pressed="style==='calm'" @click="changeStyle('calm')">冷静</button></div>
+   <div class="assistant-style" role="group" aria-label="阿贝贝老师回复篇幅"><button type="button" :aria-pressed="depth==='brief'" @click="changeDepth('brief')">简洁</button><button type="button" :aria-pressed="depth==='detailed'" @click="changeDepth('detailed')">详细</button></div>
+   <label><input type="checkbox" :checked="animation" @change="changeAnimation($event.target.checked)"> 角色动画<span v-if="reducedMotion">（系统已减少动态效果）</span></label>
+  </div>
   <div class="help-chat__tools"><input v-model="query" type="search" aria-label="搜索使用帮助" placeholder="查找使用帮助…"/><button type="button" :aria-pressed="mode==='bot'" @click="switchMode('bot')">问答</button><button type="button" :aria-pressed="mode==='human'" @click="switchMode('human')">记录问题</button></div>
   <div v-if="mode==='bot'" class="help-voice"><button v-if="!voice" type="button" :disabled="context?.active||status==='connecting'" @click="startVoice">开始语音对话</button><template v-else><button @click="stopVoice()">结束语音</button><button v-if="['speaking','thinking'].includes(status)" @click="client.interrupt()">停止回答</button></template><details><summary>语音与隐私</summary><p>点击开始后需授权麦克风，语音和问题将发送至系统已配置的语音及模型服务。默认中文，最多5分钟，静默60秒结束；对话默认不保存，可主动记录。授课期间仅支持文字。</p></details></div>
   <div v-if="query&&mode==='bot'" class="help-chat__matches"><button v-for="item in matches" :key="item.id" @click="answer(item);toolsOpen=false">{{ item.q }}</button><p v-if="!matches.length">没有找到匹配的帮助内容，可在下方提问。</p></div>

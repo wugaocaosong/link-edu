@@ -27,6 +27,7 @@ import './themes/studio-scenes.css'
 import './styles/studio-shell.css'
 import './styles/studio-scenes.css'
 import './styles/studio-accounts.css'
+import './styles/reading.css'
 import { initializeTheme } from './utils/uiTheme.js'
 import { initializeUiVersion } from './utils/uiVersion.js'
 import { initializeMotion } from './utils/interfaceMotion.js'
@@ -35,16 +36,14 @@ import { initializeMotion } from './utils/interfaceMotion.js'
 if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1') {
   try {
     localStorage.setItem('link_token', 'mocktoken')
-    localStorage.setItem('link-ui-version', 'studio')
     localStorage.setItem('link_tour:1:2026-10-1', 'skipped')
   } catch {}
 }
 
 const disposeTheme = initializeTheme()
-const disposeVersion = initializeUiVersion()
+initializeUiVersion()
 const disposeMotion = initializeMotion()
 if (import.meta.hot) import.meta.hot.dispose(disposeMotion)
-if (import.meta.hot) import.meta.hot.dispose(disposeVersion)
 if (import.meta.hot) import.meta.hot.dispose(disposeTheme)
 
 const router = createRouter({

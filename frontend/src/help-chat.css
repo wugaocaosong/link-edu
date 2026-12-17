@@ -163,7 +163,57 @@
   .help-dock .help-chat__resize { cursor:ns-resize; }
 }
 
-.help-dock #assistant-tools {flex:none;max-height:38%;overflow:auto;overscroll-behavior:contain;}
+.help-dock #assistant-tools {flex:0 1 auto;min-height:0;max-height:38%;overflow:auto;overscroll-behavior:contain;}
+.help-dock #assistant-tools:has(.assistant-preference[open]) {max-height:50%;}
+.help-dock .help-chat__bar > div:not(.assistant-header-character) {min-width:0;}
+.help-dock .help-chat__bar :is(strong,p) {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.help-dock .help-chat__bar > button {flex-shrink:0;white-space:nowrap;}
+@media (max-width:380px) {
+  .help-dock .help-chat__bar {gap:6px;}
+  .help-dock .assistant-tools-toggle {padding-inline:8px;}
+  .help-dock .assistant-header-character {display:none;}
+}
+.assistant-preference {
+  margin:8px 14px; padding:0 12px; border:1px solid #bf9ed748; border-radius:13px;
+  background:linear-gradient(115deg,#aa78da1c,#ffb8750b); font-size:13px; line-height:1.6;
+}
+.assistant-preference summary { padding:9px 0; cursor:pointer; font-weight:600; }
+.assistant-preference summary span { float:right; color:#f5cb9b; font-size:12px; font-weight:500; }
+.assistant-preference label { display:block; margin:1px 0 4px; font-size:12px; }
+.assistant-preference textarea {
+  display:block; box-sizing:border-box; width:100%; resize:vertical; min-height:70px; max-height:180px;
+  padding:8px 10px; border-radius:9px; border:1px solid #bf9ed763; font:inherit; color:inherit; background:#140f1b;
+}
+.assistant-preference textarea::placeholder { color:#c0aec9; }
+.assistant-preference p { margin:5px 0 8px; color:#d8c9e2; font-size:12px; }
+.assistant-preference__actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.assistant-preference__actions span { margin-right:auto; font-size:11px; font-variant-numeric:tabular-nums; }
+.assistant-preference__actions button {
+  padding:6px 10px; color:inherit; border:1px solid #bf9ed769; background:transparent; border-radius:9px;
+  font:inherit; cursor:pointer;
+}
+.assistant-preference__actions button:last-child { color:#35203b; background:#ffd194; border-color:transparent; font-weight:600; }
+.assistant-preference__actions button:disabled { opacity:.6; cursor:default; }
+.assistant-preference-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; padding:4px 14px; font-size:13px; }
+.assistant-preference-row .assistant-style { padding:0; gap:2px; }
+.assistant-preference-row .assistant-style button { padding:6px 12px; font:inherit; cursor:pointer; }
+.help-dock input[type="checkbox"] { width:16px; height:16px; vertical-align:middle; }
+html[data-ui-theme="academy"] .help-dock {
+  & .assistant-preference { border-color:var(--ui-line); background:var(--ui-tint); }
+  & .assistant-preference summary span, & .help-sources a { color:var(--ui-blue); }
+  & .assistant-preference p, & textarea::placeholder, & .help-chat__log article:not(.user) .assistant-usage-line,
+  & .interview-practice p { color:var(--ui-muted); }
+  & .assistant-preference__actions button, & .assistant-style button, & .interview-controls select, & .interview-practice button,
+  & .assistant-composer-tools button, & .assistant-attachment-draft button {
+    background:#fff; border-color:var(--ui-line); color:var(--ui-ink);
+  }
+  & .assistant-preference__actions button:last-child, & .assistant-style button[aria-pressed=true],
+  & .interview-practice button[aria-pressed=true] {
+    color:#fff; background:var(--ui-blue); border-color:var(--ui-blue);
+  }
+  & .interview-skill-card__front span { color:var(--ui-blue); }
+  & .interview-skill-card__back { color:#fff; }
+}
 .help-dock .help-chat__resize {width:31px;height:31px;}
 
 @media(max-width:600px) {

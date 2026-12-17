@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import DraggableResourceCard from "../components/DraggableResourceCard.vue";
+import ShelfFolders from "../components/ShelfFolders.vue";
 import MarkdownReader from "../components/MarkdownReader.vue";
 import CourseResourceCatalog from "../components/CourseResourceCatalog.vue";
 import { libraryResources } from "../data/libraryResources";
@@ -49,6 +50,8 @@ const DECK_SLOTS = [
 ];
 const DECK_PAGE_SIZE = DECK_SLOTS.length;
 const deckPage = ref(0);
+const PREVIEW_BATCH = 12;
+const previewLimit = ref(PREVIEW_BATCH);
 
 function deckSlot(index) {
   const slot = index % DECK_PAGE_SIZE;
@@ -58,10 +61,6 @@ function deckSlot(index) {
   };
 }
 
-/**
- * 画布每页 4 张并排，条目多的时候左右翻页。
- * 「全部」直接列出所有条目（靠翻页看完），单分类列本分类全部。
- */
 /** 关键词搜索：跨分类匹配标题/分类/简介/来源/学段/格式等字段，空格分词做 AND。 */
 const searchTerms = computed(() =>
   query.value.trim().toLowerCase().split(/\s+/).filter(Boolean),
@@ -176,6 +175,7 @@ function goNextPage() {
 watch([filterKey, query], () => {
   deckPage.value = 0;
   listPage.value = 0;
+  previewLimit.value = PREVIEW_BATCH;
 });
 
 watch(deckPageCount, (count) => {
@@ -184,17 +184,44 @@ watch(deckPageCount, (count) => {
 
 /** 清单视图：一页 20 行，翻完所有条目 */
 const LIST_PAGE_SIZE = 20;
-const viewMode = ref("deck");
+const viewMode = ref("folders");
 const listPage = ref(0);
+const openFolder = ref("");
+const folderReturn = ref(null);
+let folderTrigger = null;
 
-const listPageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / LIST_PAGE_SIZE)));
+// 开袋只限定当前目录。收起后保留原来的检索条件与其他档案袋。
+const listRecords = computed(() => openFolder.value
+  ? filtered.value.filter((item) => sceneOf(item) === openFolder.value)
+  : filtered.value);
+const listPageCount = computed(() => Math.max(1, Math.ceil(listRecords.value.length / LIST_PAGE_SIZE)));
 
 const listItems = computed(() =>
-  filtered.value.slice(listPage.value * LIST_PAGE_SIZE, listPage.value * LIST_PAGE_SIZE + LIST_PAGE_SIZE),
+  listRecords.value.slice(listPage.value * LIST_PAGE_SIZE, (listPage.value + 1) * LIST_PAGE_SIZE),
 );
 
 const canPrevList = computed(() => listPage.value > 0);
 const canNextList = computed(() => listPage.value < listPageCount.value - 1);
+
+async function showFolder(scene, trigger) {
+  folderTrigger = trigger;
+  listPage.value = 0;
+  openFolder.value = scene;
+  await nextTick();
+  folderReturn.value?.focus({ preventScroll: true });
+}
+
+async function shelveFolder() {
+  openFolder.value = "";
+  listPage.value = 0;
+  await nextTick();
+  const target = folderTrigger?.isConnected ? folderTrigger : shelfScroll.value?.querySelector(".view-toggle .active");
+  target?.focus({ preventScroll: true });
+}
+
+watch(() => filterValues.value.theme, (theme) => {
+  if (theme && theme !== openFolder.value) openFolder.value = "";
+});
 
 const shelfScroll = ref(null);
 const previewBoard = ref(null);
@@ -213,15 +240,21 @@ function revealPreview() {
   previewBoard.value?.focus({ preventScroll:true });
 }
 
+function returnToShelf() {
+  shelfScroll.value?.scrollTo({ top: 0 });
+  shelfScroll.value?.querySelector('.view-toggle .active')?.focus({ preventScroll: true });
+}
+
 function switchView(mode) {
   viewMode.value = mode;
+  openFolder.value = "";
   listPage.value = 0;
   deckPage.value = 0;
 }
 
 function rowMeta(item) {
-  const size = item.sheetCover?.footer || "";
-  return [item.category, item.format, size].filter(Boolean).join(" · ");
+  const details = item.sheetCover?.footer?.split(" · ") || [];
+  return [...new Set([item.category, item.format, ...details].filter(Boolean))].join(" · ");
 }
 
 
@@ -327,12 +360,19 @@ async function open(item) {
   if (currentRequest !== requestId) return;
   readerRef.value?.showModal();
 
-  if (item.readType === "markdown") {
+  const wordPreview = item.readType === "download" && item.format === "DOCX";
+  if (item.readType === "markdown" || wordPreview) {
     loading.value = true;
     try {
-      const response = await fetch(item.readUrl);
+      const response = await fetch(wordPreview ? item.downloadUrl : item.readUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const content = await response.text();
+      let content;
+      if (wordPreview) {
+        const { readPlan } = await import("../services/lessonPlan.js");
+        content = await readPlan(new File([await response.blob()], "resource.docx"));
+      } else {
+        content = await response.text();
+      }
       if (currentRequest === requestId) markdown.value = content;
     } catch {
       if (currentRequest === requestId) {
@@ -387,7 +427,7 @@ onUnmounted(() => {
 <template>
   <div class="sparse-page resource-page">
     <div ref="shelfScroll" class="page-scroll">
-    <section class="resource-showcase" aria-labelledby="resource-page-title">
+    <section class="resource-showcase" :class="{ 'shelf-library': collection === 'library' }" aria-labelledby="resource-page-title">
       <header class="resource-collection-row" data-tour="resources">
         <h1 id="resource-page-title">小书架</h1>
         <div class="collection-switch" aria-label="资料来源">
@@ -421,20 +461,10 @@ onUnmounted(() => {
             >×</button>
           </div>
           <div class="view-toggle" role="group" aria-label="视图切换">
+            <button type="button" :aria-pressed="viewMode === 'folders'" :class="{ active: viewMode === 'folders' }" @click="switchView('folders')">分组</button>
             <button type="button" :aria-pressed="viewMode === 'deck'" :class="{ active: viewMode === 'deck' }" @click="switchView('deck')">卡片</button>
             <button type="button" :aria-pressed="viewMode === 'list'" :class="{ active: viewMode === 'list' }" @click="switchView('list')">清单</button>
           </div>
-          <nav v-if="collection === 'library' && viewMode === 'deck' && deckPageCount > 1" class="resource-pager resource-deck-pager" aria-label="资料翻页">
-            <button type="button" class="resource-pager__btn" :disabled="!canPrevPage" @click="goPrevPage">
-              <span aria-hidden="true">‹</span> 上一页
-            </button>
-            <span class="resource-pager__count">
-              <b>{{ deckPage + 1 }}</b> / {{ deckPageCount }}
-            </span>
-            <button type="button" class="resource-pager__btn" :disabled="!canNextPage" @click="goNextPage">
-              下一页 <span aria-hidden="true">›</span>
-            </button>
-          </nav>
         </div>
         <span class="resource-count" aria-live="polite">{{ resultLabel }}</span>
       </header>
@@ -446,6 +476,7 @@ onUnmounted(() => {
             :key="def.key"
             class="scene-select"
             :class="{ open: openMenu === def.key }"
+            @keydown.esc="openMenu = ''; $event.currentTarget.querySelector('button').focus()"
             @focusout="onSceneBlur($event, def.key)"
           >
             <button
@@ -481,7 +512,18 @@ onUnmounted(() => {
             清空
           </button>
         </div>
-        <div class="resource-toolbar__tools">
+        <div v-if="viewMode === 'deck'" class="resource-toolbar__tools">
+          <nav v-if="deckPageCount > 1" class="resource-pager resource-deck-pager" aria-label="资料翻页">
+            <button type="button" class="resource-pager__btn" :disabled="!canPrevPage" @click="goPrevPage">
+              <span aria-hidden="true">‹</span> 上一页
+            </button>
+            <span class="resource-pager__count">
+              <b>{{ deckPage + 1 }}</b> / {{ deckPageCount }}
+            </span>
+            <button type="button" class="resource-pager__btn" :disabled="!canNextPage" @click="goNextPage">
+              下一页 <span aria-hidden="true">›</span>
+            </button>
+          </nav>
           <button class="reset-layout" type="button" @click="layoutKey += 1">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 11a8 8 0 0 1 13.6-5.2L20 8m0-5v5h-5M20 13a8 8 0 0 1-13.6 5.2L4 16m0 5v-5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             重置卡片位置
@@ -508,45 +550,58 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <section v-if="collection === 'library' && viewMode === 'list'" class="resource-list" aria-label="资源清单">
-        <ol class="resource-list__rows">
-          <li v-for="(item, idx) in listItems" :key="item.id" class="resource-list__row">
-            <span class="resource-list__num">{{ listPage * LIST_PAGE_SIZE + idx + 1 }}</span>
-            <button type="button" class="resource-list__title" :title="item.description" @click="open(item)">
-              {{ item.title }}
-            </button>
-            <span class="resource-list__meta">{{ rowMeta(item) }}</span>
-            <a
-              v-if="item.downloadUrl"
-              class="resource-list__dl"
-              :href="item.downloadUrl"
-              :download="item.downloadName"
-              @click.stop
-            >下载</a>
-          </li>
-        </ol>
-        <div v-if="!listItems.length" class="resource-deck-empty">
-          <span class="resource-deck-empty__tag">{{ searchActive ? '搜索结果' : (activeFilterLabel || '全部资料') }}</span>
-          <strong>{{ deckEmptyNote?.title || '没有资料' }}</strong>
-          <p>{{ deckEmptyNote?.text || '换个筛选条件试试。' }}</p>
+      <div v-if="collection === 'library' && viewMode !== 'deck'" class="shelf-file-stage">
+        <ShelfFolders v-if="viewMode === 'folders'" :columns="boardColumns" :opened="openFolder" :inert="Boolean(openFolder)" @open="showFolder" />
+        <div v-if="viewMode === 'folders' && !openFolder && deckEmptyNote" class="resource-deck-empty" role="status">
+          <strong>{{ deckEmptyNote.title }}</strong>
+          <p>{{ deckEmptyNote.text }}</p>
         </div>
-        <nav v-if="listPageCount > 1" class="resource-pager" aria-label="清单翻页">
-          <button type="button" class="resource-pager__btn" :disabled="!canPrevList" @click="listPage -= 1">
-            <span aria-hidden="true">‹</span> 上一页
-          </button>
-          <span class="resource-pager__count">
-            <b>{{ listPage + 1 }}</b> / {{ listPageCount }}
-          </span>
-          <button type="button" class="resource-pager__btn" :disabled="!canNextList" @click="listPage += 1">
-            下一页 <span aria-hidden="true">›</span>
-          </button>
-        </nav>
-      </section>
+        <section v-if="viewMode === 'list' || openFolder" class="resource-list" :class="{ 'is-unfolded': openFolder }"
+          :aria-label="openFolder || '资源清单'" @keydown.esc="openFolder && shelveFolder()">
+          <header class="shelf-ledger-head">
+            <button v-if="openFolder" ref="folderReturn" type="button" class="shelf-ledger-return" @click="shelveFolder">‹ 收起档案</button>
+            <strong>{{ openFolder || '资料清单' }}</strong>
+            <span aria-live="polite">{{ listRecords.length }} 份</span>
+          </header>
+          <ol :key="`${listPage}-${filterKey}-${query}`" class="resource-list__rows">
+            <li v-for="(item, idx) in listItems" :key="item.id" class="resource-list__row">
+              <span class="resource-list__num">{{ String(listPage * LIST_PAGE_SIZE + idx + 1).padStart(2, "0") }}</span>
+              <button type="button" class="resource-list__title" :title="item.description" @click="open(item)">
+                {{ item.title }}
+              </button>
+              <span class="resource-list__meta">{{ rowMeta(item) }}</span>
+              <a
+                v-if="item.downloadUrl"
+                class="resource-list__dl"
+                :href="item.downloadUrl"
+                :download="item.downloadName"
+                @click.stop
+              >下载</a>
+            </li>
+          </ol>
+          <div v-if="!listItems.length" class="shelf-index-empty" role="status">
+            <strong>{{ deckEmptyNote?.title || '这个档案袋里没有匹配的资料' }}</strong>
+            <p>{{ deckEmptyNote?.text || '收起档案，查看其他分组的搜索结果。' }}</p>
+          </div>
+          <nav v-if="listPageCount > 1" class="resource-pager" aria-label="清单翻页">
+            <button type="button" class="resource-pager__btn" :disabled="!canPrevList" @click="listPage -= 1">
+              <span aria-hidden="true">‹</span> 上一页
+            </button>
+            <span class="resource-pager__count">
+              <b>{{ listPage + 1 }}</b> / {{ listPageCount }}
+            </span>
+            <button type="button" class="resource-pager__btn" :disabled="!canNextList" @click="listPage += 1">
+              下一页 <span aria-hidden="true">›</span>
+            </button>
+          </nav>
+        </section>
+      </div>
     </section>
 
     <section v-if="collection === 'library'" ref="previewBoard" tabindex="-1" class="resource-board" aria-label="分类资料浏览">
       <header class="resource-board__head">
         <h2>分类浏览</h2>
+        <button type="button" class="shelf-back" @click="returnToShelf">返回书架 ↑</button>
       </header>
       <div class="resource-board__legend" aria-label="按用途筛选">
         <button
@@ -561,7 +616,7 @@ onUnmounted(() => {
         </button>
       </div>
       <div class="resource-board__grid">
-        <template v-for="tile in boardTiles" :key="`board-${tile.id}`">
+        <template v-for="tile in boardTiles.slice(0, previewLimit)" :key="`board-${tile.id}`">
           <div v-if="tile.placeholder" class="resource-board-card is-empty">
             <div class="resource-board-card__copy">
               <em>{{ tile.category }}</em>
@@ -593,6 +648,10 @@ onUnmounted(() => {
           </button>
         </template>
       </div>
+      <button v-if="previewLimit < boardTiles.length" type="button" class="shelf-back shelf-more" @click="previewLimit += PREVIEW_BATCH">
+        展开更多（剩余 {{ boardTiles.length - previewLimit }} 份）
+      </button>
+      <p v-if="!boardTiles.length" class="resource-note">{{ deckEmptyNote?.title }}</p>
       <p class="resource-note">课题专包与评课说明为训练摘要；官方大纲提供 PDF 预览与原始 Word。非正式国标条目均已在简介中标明。</p>
     </section>
 
@@ -662,6 +721,7 @@ onUnmounted(() => {
             </div>
             <div v-else-if="loading" class="reader-status">正在载入内容...</div>
             <div v-else-if="loadError" class="reader-status is-error">{{ loadError }}</div>
+            <article v-else-if="selected.readType === 'download'" data-assistant-detail="resource-summary" class="reader-text">{{ markdown }}</article>
             <MarkdownReader v-else data-assistant-detail="resource-summary" :content="markdown" />
           </div>
 
@@ -678,13 +738,15 @@ onUnmounted(() => {
               rel="noopener noreferrer"
             >打开链接 ↗</a>
             <a v-if="selected.downloadUrl" :href="selected.downloadUrl" :download="selected.downloadName">下载原文件</a>
-            <span v-else class="reader-foot-hint">点上方「文件清单」里的文件名直接查看 / 下载</span>
+            <span v-else-if="selected.readType === 'markdown'" class="reader-foot-hint">点击文件名查看或下载</span>
           </footer>
         </section>
       </dialog>
     </Teleport>
   </div>
 </template>
+
+<style src="./shelf-library.css"></style>
 
 <style scoped>
 /* Keep the shared navigation and top bar used by the course desk. */
@@ -1074,7 +1136,7 @@ onUnmounted(() => {
   outline-offset: 2px;
 }
 
-/* 卡片 / 清单 视图切换 */
+/* 分组、卡片和清单共用同一视图切换器 */
 .view-toggle {
   display: inline-flex;
   flex: 0 0 auto;
@@ -1744,6 +1806,7 @@ button.resource-board-card {
 .reader-head__actions {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 8px;
 }
 
@@ -1758,6 +1821,18 @@ button.resource-board-card {
   min-height: 0;
   overflow: auto;
   background: #0c0910;
+  color: #faf5ed;
+}
+.reader-text {
+  width: min(850px, 100%);
+  min-height: 100%;
+  margin: auto;
+  padding: clamp(16px,4vw,44px);
+  background: #fffaee;
+  color: #3d2b1d;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
 }
 
 .reader-body iframe {
@@ -2187,8 +2262,16 @@ button.resource-board-card {
   }
 
   .reader-head {
-    padding: 18px;
+    flex-direction: column-reverse;
+    padding: 10px 16px;
+    gap: 8px;
+    max-height: 38dvh;
+    overflow: auto;
   }
+  .reader-head__actions { align-self: flex-end; }
+  .reader-head h2 { font-size: 16px; }
+  .reader-foot { padding: 8px 12px; gap: 5px; }
+  .reader-foot a { white-space: nowrap; }
 
   .reader-head p {
     display: none;

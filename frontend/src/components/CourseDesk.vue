@@ -33,6 +33,22 @@ function move(event, index) {
   <div ref="root" class="course-desk" :class="{'course-desk--fallback': failed}" data-testid="course-desk">
     <div class="course-desk__stage">
     <img class="course-desk__texture" src="/assets/desk/prep-desk.png" width="1672" height="941" alt="铺有教案本、黑板、投影仪和教学文具的备课桌" fetchpriority="high" @error="failed = true" />
+    <div v-if="!failed" class="desk-daylight" aria-hidden="true">
+      <div class="desk-rays"></div>
+      <div class="desk-lens" :class="{show: hovered==='专项03'}"></div>
+      <i v-for="n in 13" :key="n" :style="{
+        left:(32 + (n * 29) % 65) + '%', top:((n * 17) % 75 + 8) + '%',
+        animationDelay: (-n * 1.9) + 's', animationDuration: (7 + n % 5) + 's'
+      }"></i>
+      <svg viewBox="0 0 1000 563" preserveAspectRatio="none" fill="none">
+        <path class="desk-glint" d="M756 406 Q764 378 789 376 Q797 376 799 382" stroke="#fff6d6" stroke-width="2.2" pathLength="1"/>
+        <path class="desk-glint ink" d="M509 279 Q541 264 559 279T606 282" stroke="#98552e" stroke-width="1.4" pathLength="1"/>
+        <path v-if="hovered==='专项02'" class="chalk-stroke" stroke="#fff1d9" stroke-width="1.5" pathLength="1" d="m265 129 10 -11 8 6 8 -23 13 21 10 -9 9 10"/>
+        <g v-if="hovered==='专项07'" class="ring" stroke="#fff2c0" stroke-linecap="round" stroke-width="2">
+          <path d="M744 392q-7 9 -3 19m-4-24q-10 12-5 27M814 392q7 9 3 19m4-24q10 12 5 27"/>
+        </g>
+      </svg>
+    </div>
     <svg v-if="!failed" class="course-desk__objects" viewBox="0 0 1000 563" preserveAspectRatio="none" aria-hidden="true">
       <defs><filter :id="`${uid}-glow`"><feGaussianBlur stdDeviation="2" /></filter>
         <clipPath v-for="skill in DESK_SKILLS" :id="`${uid}-${skill.id}`" :key="skill.id"><polygon :points="skill.points" /></clipPath>
@@ -92,4 +108,33 @@ function move(event, index) {
 .course-desk--fallback .course-desk__labels { position:relative; display:flex; flex-wrap:wrap; gap:12px; padding:30px; }
 .course-desk--fallback .course-desk__labels button { position:static; transform:none; }
 @media(prefers-reduced-motion:reduce) { .course-desk * { transition:none!important; } }
+/* The beams and glints follow the same 1000 × 563 coordinates as the hit polygons. */
+.desk-daylight {display:none;pointer-events:none;position:absolute;inset:0;overflow:hidden}
+.desk-daylight svg {width:100%;height:100%;position:absolute;inset:0}
+@media(min-width:701px) {
+  .course-desk .course-desk__labels button[data-skill="专项04"] {top:max(10%,78px)}
+}
+@media(min-width:701px) and (prefers-reduced-motion:no-preference) {
+  [data-link-motion=full] .desk-daylight {display:block}
+  .desk-rays {
+    position:absolute;inset:0 -5% 16% 28%;mix-blend-mode:screen;
+    background:linear-gradient(124deg,transparent 30%,#ffedb71c 37%,transparent 46%,#ffeaaf31 52%,transparent 62%);
+    mask-image:linear-gradient(transparent,#000 22%,#000 52%,transparent);
+    animation:sunlight 10s ease-in-out infinite alternate;
+  }
+  .desk-lens {position:absolute;left:48.8%;top:18%;width:14%;height:12%;background:radial-gradient(ellipse at 0 52%,#fffbe6cd,#fff4cd47 35%,transparent 70%);transform-origin:left center;animation:lens 6s infinite alternate ease-in-out}
+  .desk-lens.show {width:25%;opacity:1;animation:none}
+  .desk-daylight i {position:absolute;display:block;width:3px;height:3px;border-radius:50%;box-shadow:0 0 4px #ffe6a8;background:#fff5d6;animation:mote 10s linear infinite}
+  .desk-daylight i:nth-of-type(odd) {width:2px;height:2px}
+  .desk-glint {stroke-dasharray:.18 1.25;animation:catch-light 8s ease-in-out infinite}
+  .desk-glint.ink {stroke-dasharray:1;animation:write-ink 12s infinite}
+  .chalk-stroke {stroke-dasharray:1;animation:write-ink 2s ease-out both}
+  .ring {transform-origin:78% 71%;animation:bell-note .65s ease-out 2 both}
+}
+@keyframes sunlight {from{opacity:.38;transform:translateX(-4%)}to{opacity:.95;transform:translateX(3%)}}
+@keyframes lens {from{opacity:.3;transform:scaleX(.68)}to{opacity:.9;transform:scaleX(1.16)}}
+@keyframes mote {0%,100%{opacity:0}25%,75%{opacity:.8}50%{transform:translate(10px,-18px);opacity:.45}100%{transform:translate(-12px,-43px)}}
+@keyframes catch-light {0%,60%{opacity:0;stroke-dashoffset:.2}68%{opacity:1}79%,100%{opacity:0;stroke-dashoffset:-1}}
+@keyframes write-ink {0%{stroke-dashoffset:1;opacity:0}12%,42%{stroke-dashoffset:0;opacity:.65}65%,100%{opacity:0}}
+@keyframes bell-note {from{opacity:.95;transform:scale(.96)}to{opacity:0;transform:scale(1.21)}}
 </style>

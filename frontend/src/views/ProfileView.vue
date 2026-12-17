@@ -1,18 +1,17 @@
 <template>
   <div class="sparse-page profile-page" :class="`profile-page--${page}`">
-<PaperTitle v-if="!isStudio" :text="pageTitle" />
     <p v-if="profileError" class="dock-hint studio-error" role="alert">{{ profileError }} <button type="button" :disabled="profileLoading" @click="load">重新加载</button></p>
 
     <div ref="contentScroll" class="page-scroll">
-    <header v-if="isStudio && page === 'center'" class="folio-head">
+    <header v-if="page === 'center'" class="folio-head">
       <h1>微格训练成绩单</h1>
       <details><summary>考前说明</summary><p>核对考生信息后，到办公桌选课，在演绎厅完成训练。成绩栏记录训练次数、成长等级和最近评课。点击评课记录可查看报告，进入勋章墙可查看获得条件。</p><button type="button" @click="startTour">查看操作指引</button></details>
     </header>
-    <h1 v-if="isStudio && page === 'settings'" class="workshop-title">教室装修台</h1>
+    <h1 v-if="page === 'settings'" class="workshop-title">教室装修台</h1>
     <!-- 个人中心：身份、等级、徽章、最近训练 -->
     <div v-if="page === 'center'" class="profile-stack">
       <section class="identity-card">
-        <header v-if="isStudio" class="studio-section-heading"><h2>考生信息</h2></header>
+        <header class="studio-section-heading"><h2>考生信息</h2></header>
         <div class="identity-card__face" id="candidate-face">
           <label class="edit-portrait" :aria-busy="uploadingAvatar">
             <UserPortrait :url="auth.user?.avatar_url" :initial="initial"/>
@@ -46,7 +45,7 @@
       </section>
 
       <section class="level-card">
-        <h2 v-if="isStudio" class="profile-block-title">成绩栏</h2>
+        <h2 class="profile-block-title">成绩栏</h2>
         <p v-if="profileLoading || profileError" role="status">{{ profileLoading ? '正在读取成绩…' : '成绩暂时无法读取。' }}</p>
         <template v-else>
         <div class="level-card__meta">
@@ -102,7 +101,15 @@
       </section>
 
       <section class="settings-block settings-display">
-        <h3>显示与评课</h3>
+        <h3>阅读与显示</h3>
+        <div class="settings-row">
+          <span>字体</span>
+          <div class="mode-picks" role="group" aria-label="界面字体">
+            <button v-for="font in UI_FONTS" :key="font.id" type="button" :data-font-sample="font.id"
+              :aria-pressed="normalizeFont(settings.uiFont) === font.id" :class="{ active: normalizeFont(settings.uiFont) === font.id }"
+              @click="setSetting('uiFont', font.id)">{{ font.name }}</button>
+          </div>
+        </div>
         <div class="settings-row">
           <span>问候语</span>
           <div class="mode-picks">
@@ -148,7 +155,7 @@
       </section>
 
 
-      <section v-if="isStudio" class="pinned-board" aria-label="我的留言板">
+      <section class="pinned-board" aria-label="我的留言板">
         <header><h1>留言板</h1><button ref="newNoteButton" type="button" :aria-expanded="writing" @click="openNote">＋ 写留言</button></header>
         <p v-if="notesError" role="alert">{{ notesError }} <button @click="readNotes">重试</button></p>
         <p v-if="messageOk" class="board-status" role="status">邮件已发送，留言已贴上。</p>
@@ -162,26 +169,6 @@
           </form>
           <article v-for="note in notes" :key="note.id" class="pinned-paper"><small>{{ note.topic }}</small><p>{{ note.text }}</p><footer>{{ note.author }} · {{ note.date }}</footer></article>
         </div>
-      </section>
-      <section v-else class="contact-card contact-form">
-        <h3>留言板</h3>
-        <p class="dock-hint">留言会发送至项目邮箱，并保存到你的训练日志。</p>
-        <form class="profile-grid" @submit.prevent="submitMessage">
-          <label>姓名<input v-model="message.name" /></label>
-          <label>
-            主题
-            <select v-model="message.topic">
-              <option>训练故障</option>
-              <option>评课异议</option>
-              <option>课程资源</option>
-              <option>其他</option>
-            </select>
-          </label>
-          <label class="span-2">内容<textarea v-model="message.body" rows="5" placeholder="写清发生了什么、哪一次训练或哪份评课。"></textarea></label>
-          <button class="primary" type="submit" :disabled="messageSaving">{{ messageSaving ? '发送中…' : '发送邮件' }}</button>
-          <p v-if="messageOk" class="dock-hint" role="status">邮件已发送，留言已保存。</p>
-          <p v-if="messageError" class="dock-hint" role="alert">{{ messageError }}</p>
-        </form>
       </section>
     </div>
     </div>
@@ -199,8 +186,7 @@ import { journalSubmitErrorMessage } from '../utils/dashboardState'
 import UserPortrait from '../components/UserPortrait.vue'
 import { api } from '../services/api'
 import ThemeSwitcher from '../components/ThemeSwitcher.vue'
-import { useUiVersion } from '../utils/uiVersion.js'
-const { isStudio } = useUiVersion()
+import { UI_FONTS, normalizeFont } from '../utils/uiTheme.js'
 const uploadingAvatar=ref(false), avatarError=ref('')
 async function uploadAvatar(event) {
   const input=event.target, file=input.files?.[0], user=auth.user
@@ -280,12 +266,7 @@ const page = computed(() => {
   if (tab === 'settings' || tab === 'contact') return tab
   return 'center'
 })
-const pageTitle = computed(() => ({
-  center: '个人中心',
-  settings: '设置',
-  contact: '留言板',
-}[page.value]))
-watch(() => isStudio.value && page.value === 'contact', active => { if (active) readNotes() }, { immediate:true })
+watch(() => page.value === 'contact', active => { if (active) readNotes() }, { immediate:true })
 const initial = computed(() => (form.name || profile.value.name || '临').slice(0, 1))
 const roleLabel = computed(() => (form.role === 'teacher' ? '指导教师' : '师范生'))
 const badges = computed(() => profile.value.badges || [])
@@ -383,14 +364,9 @@ async function save() {
 }
 
 function setSetting(key, value) {
-  settings[key] = value
-  persistSettings()
-}
-
-function persistSettings() {
   settingsError.value = ''
   try {
-    saveSettings({ ...settings })
+    Object.assign(settings, saveSettings({ [key]: value }))
   } catch {
     settingsError.value = '设置保存失败，请检查浏览器存储权限后重试。'
   }
@@ -447,7 +423,7 @@ async function submitMessage() {
     pendingMail = null
     message.body = ''
     messageOk.value = true
-    if (isStudio.value) { closeNote(); await readNotes() }
+    closeNote(); await readNotes()
   } catch (error) {
     messageError.value = journalSubmitErrorMessage(error)
   } finally {

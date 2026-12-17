@@ -1,274 +1,162 @@
 <template>
   <div class="page-dashboard" :aria-busy="dashboardStatus === 'loading'">
-    <TagWall v-if="isStudio" :key="auth.user?.id" :owner="auth.user?.id" :greeting="greeting.title || greeting.periodZh + '，' + greeting.name" :weekly="weekly" :course="continueTraining" :feedback="aiFeedback" :growth="growthTrajectory" :entries="availableEntries" :status="dashboardStatus" @panel="openPanel" @resume="resumeTraining" @retry="loadDashboard" />
-    <div v-else class="dash-grid">
-      <section class="welcome" data-tour="start">
-        <div class="welcome-copy">
-          <PaperTitle :text="greeting.title || `${greeting.periodZh}，${greeting.name}`" legacy-visible />
-          <p>备好一堂课，练习一次，再回看自己的进步。</p>
-        </div>
-        <div class="welcome-actions">
-          <LearnMoreButton @click="router.push('/training')">开始新训练</LearnMoreButton>
-          <button type="button" @click="router.push('/courses')">浏览课程</button>
-        </div>
-      </section>
-
-      <section
-        v-if="dashboardStatus !== 'ready'"
-        class="dashboard-status"
-        :class="{ 'is-loading': dashboardStatus === 'loading' }"
-        :role="dashboardStatus === 'error' ? 'alert' : 'status'"
-      >
-        <template v-if="dashboardStatus === 'loading'">
-          <strong>正在加载工作台</strong>
-          <p>正在整理你的课程与训练记录…</p>
-        </template>
-        <template v-else>
-          <strong>工作台数据未加载</strong>
-          <p>{{ dashboardError }}</p>
-          <button type="button" @click="loadDashboard">重新加载</button>
-        </template>
-      </section>
-
-      <template v-if="dashboardStatus === 'ready'">
-      <section class="glass weekly" role="button" tabindex="0" @click="openPanel('weekly')" @keydown.enter="openPanel('weekly')" @keydown.space.prevent="openPanel('weekly')">
-        <h3>本周训练</h3>
-        <strong data-assistant-detail="weekly" :data-assistant-value="`本周训练 ${weekly.sessions} 次，累计 ${weekly.total_minutes} 分钟。`">{{ weekly.sessions }}<small> 次</small></strong>
-        <span>累计 {{ weekly.total_minutes }} 分钟</span>
-        <div class="spark">
-          <i v-for="(height, index) in weekly.sparkline" :key="index" :style="{ height: `${height}px` }"></i>
-        </div>
-      </section>
-
-      <section class="glass continue" v-if="continueTraining">
-        <PixelClassPreview v-if="isStudio" />
-        <HeroAvatar3D v-else-if="!isAcademy" />
-        <AcademyStudents v-else />
-        <h3>继续训练</h3>
-        <div class="course">
-          <small>{{ continueTraining.category }}</small>
-          <h2>{{ continueTraining.course_title }}</h2>
-          <b>{{ continueTraining.status_label }}</b>
-          <div class="progress"><i :style="{ width: `${continueTraining.progress_percent}%` }"></i></div>
-          <span>上次训练：{{ formatLastTrained(continueTraining.last_trained_at) }}</span>
-        </div>
-        <LearnMoreButton @click="resumeTraining">继续训练</LearnMoreButton>
-      </section>
-      <section v-else class="glass continue continue-empty">
-        <PixelClassPreview v-if="isStudio" />
-        <HeroAvatar3D v-else-if="!isAcademy" />
-        <AcademyStudents v-else />
-        <h3>模拟课堂</h3>
-        <div class="course">
-
-          <h2>把准备，变成课堂。</h2>
-          <p class="classroom-intro">和三名虚拟学生一起，练习提问、讲解与课堂互动。</p>
-        </div>
-        <LearnMoreButton @click="router.push('/classroom')">进入模拟课堂</LearnMoreButton>
-      </section>
-
-      <section class="glass feedback" v-if="aiFeedback" role="button" tabindex="0" @click="openPanel('feedback')" @keydown.enter="openPanel('feedback')" @keydown.space.prevent="openPanel('feedback')">
-        <h3>反馈摘要 · {{ feedbackReport.mode_label || '历史训练' }}</h3>
-        <div class="score">{{ aiFeedback.overall_score }}</div>
-        <ul>
-          <li v-for="item in (aiFeedback.dimensions || []).slice(0, 3)" :key="item.key">
-            {{ item.label }} <b>{{ item.score }}</b>
-          </li>
-        </ul>
-        <p>{{ aiFeedback.suggestion }}</p>
-      </section>
-      <section v-else class="glass feedback feedback-empty">
-        <h3>课堂反馈</h3>
-        <span class="feedback-empty-mark" aria-hidden="true">↗</span>
-        <template v-if="isStudio"><strong>练习之后，<br>看见进步。</strong><p>完成一次模拟授课后，在这里查看课堂反馈。</p></template>
-        <template v-else><strong>让每次练习<br>都有回响。</strong><p>从课堂证据出发，发现优势与下一步。</p></template>
-
-        <router-link to="/ai-review">查看 AI 评课 →</router-link>
-      </section>
-
-      <section class="glass entries">
-        <h3>快捷入口</h3>
-        <div>
-          <article v-for="entry in availableEntries" :key="entry.title">
-            <i aria-hidden="true">{{ entry.icon }}</i>
-            <h3>{{ entry.title }}</h3>
-            <p>{{ entry.description }}</p>
-
-            <button type="button" :aria-label="`进入${entry.title}`" @click="router.push(entry.route || '/courses')">›</button>
-          </article>
-        </div>
-      </section>
-
-      <section class="glass growth" role="button" tabindex="0" @click="openPanel('growth')" @keydown.enter="openPanel('growth')" @keydown.space.prevent="openPanel('growth')">
-        <h3>成长轨迹 · 历史训练</h3>
-        <p v-if="!growthTrajectory.length" class="dashboard-empty">每次练习，都会留下足迹。完成训练后，在这里回看成长记录。</p>
-        <div v-else class="chart">
-          <i v-for="(score, index) in growthTrajectory" :key="index" :style="{ height: `${score}%` }">
-            <b>{{ score }}</b>
-          </i>
-        </div>
-      </section>
-      </template>
-    </div>
-
-    <div v-if="panel" class="help-mask" @click="panel = null"></div>
-    <aside v-if="panel && panel !== 'growth'" class="dash-sheet" :class="{ wide: panel === 'feedback' }" role="dialog">
-      <header>
-        <h2>{{ sheetTitle }}</h2>
-        <button type="button" class="close-x" aria-label="关闭" @click="panel = null">×</button>
-      </header>
-
-      <div v-if="panel === 'weekly'">
-        <div class="range-switch">
-          <button type="button" :class="{ active: heatRange === 'week' }" @click="heatRange = 'week'">本周</button>
-          <button type="button" :class="{ active: heatRange === 'month' }" @click="heatRange = 'month'">本月</button>
-        </div>
-        <div class="heat-grid" :class="heatRange">
-          <button
-            v-for="cell in heatCells"
-            :key="cell.date"
-            type="button"
-            :class="{ on: cell.count, pick: cell.date === pickedDay }"
-            :title="`${cell.date} ${cell.count} 次`"
-            @click="pickedDay = cell.date"
-          >
-            <i :data-level="cell.level"></i>
-            <em>{{ cell.label }}</em>
-          </button>
-        </div>
-        <p v-if="!heatCells.length" class="dashboard-empty">暂无训练记录。</p>
-        <p class="dock-hint">{{ dayHint }}</p>
-        <form class="journal-form" @submit.prevent="submitJournal">
-          <textarea v-model="journalBody" rows="3" placeholder="记录本次练习的发现…" aria-label="训练日志"></textarea>
-          <button class="primary" type="submit" :disabled="journalSaving">写下日志</button>
-        </form>
-        <p v-if="journalError" class="dashboard-inline-error" role="alert">{{ journalError }}</p>
-        <ul class="journal-list">
-          <li v-for="item in weekly.journals || []" :key="item.id">
-            <em>{{ item.entry_date }}</em>
-            <span>{{ item.body }}</span>
-          </li>
-        </ul>
-        <p v-if="!(weekly.journals || []).length" class="dashboard-empty">暂无训练日志。</p>
-        <div class="summary-cards">
-          <SummaryCard v-for="item in weekly.summaries || []" :key="item.id" :item="item" />
-        </div>
-        <p v-if="!(weekly.summaries || []).length" class="dashboard-empty">暂无训练摘要。</p>
-      </div>
-
-      <div v-else-if="panel === 'feedback' && aiFeedback" class="feedback-sheet">
-        <p class="dock-hint">{{ aiFeedback.course_title || '最近一次片段教学' }} · {{ feedbackReport.mode_label || '评课报告' }}</p>
-        <div class="feedback-sheet__hero">
-          <b>{{ aiFeedback.overall_score }}</b>
-          <div>
-            <strong>综合分</strong>
-            <p>{{ feedbackReport.next_action || aiFeedback.suggestion }}</p>
-          </div>
-        </div>
-        <p v-if="regenOk" class="dock-hint">已按勾选重写本份报告。</p>
-        <p v-if="regenError" class="dashboard-inline-error" role="alert">{{ regenError }}</p>
-
-        <h3>六个维度</h3>
-        <ul class="dim-list dim-list--brief">
-          <li v-for="item in feedbackDims" :key="item.key">
-            <div>
-              <span>{{ item.label }}</span>
-              <em>{{ item.brief }}</em>
+    <TagWall :key="auth.user?.id" :owner="auth.user?.id" :greeting="greeting.title || greeting.periodZh + '，' + greeting.name" :weekly="weekly" :course="continueTraining" :feedback="aiFeedback" :growth="growthTrajectory" :entries="availableEntries" :status="dashboardStatus" @panel="openPanel" @resume="resumeTraining" @retry="loadDashboard" />
+    <dialog ref="journalDialog" class="wall-review" :data-panel="panel" aria-labelledby="wall-review-title"
+      @close="panel = null" @click.self="journalDialog.close()">
+      <div class="wall-review__page">
+        <header>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path v-if="panel==='weekly'" d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 18q0-2 2-2h13M9 8h6m-6 3h4"/>
+            <path v-else-if="panel==='growth'" d="M3 4v16h18M6 14l5-6 4 3 6-8m-5 0h5v5"/>
+            <path v-else d="M5 3h14v14H9l-4 4zM9 8h6m-6 4h3"/>
+          </svg>
+          <h2 id="wall-review-title">{{ sheetTitle }}</h2>
+          <button type="button" class="review-dismiss" aria-label="关闭" autofocus @click="journalDialog.close()">×</button>
+        </header>
+        <div class="wall-review__body" ref="reviewBody">
+          <div v-if="panel === 'weekly'">
+            <div class="week-summary"><span>本周训练 <b>{{ weekly.sessions }}</b> 次</span><span>累计 <b>{{ weekly.total_minutes }}</b> 分钟</span></div>
+            <div class="range-switch">
+              <button type="button" :aria-pressed="heatRange === 'week'" :class="{ active: heatRange === 'week' }" @click="heatRange = 'week'">本周</button>
+              <button type="button" :aria-pressed="heatRange === 'month'" :class="{ active: heatRange === 'month' }" @click="heatRange = 'month'">本月</button>
             </div>
-            <b>{{ item.score }}</b>
-          </li>
-        </ul>
-
-        <article v-for="section in feedbackSections" :key="section.title" class="sheet-section">
-          <h3>{{ section.title }}</h3>
-          <p>{{ section.body }}</p>
-        </article>
-
-        <div class="review-lists">
-          <div>
-            <h3>已稳住</h3>
-            <ul>
-              <li v-for="item in feedbackReport.strengths || []" :key="item">{{ item }}</li>
+            <div class="journal-calendar" :class="heatRange">
+              <button
+                v-for="cell in heatCells"
+                :key="cell.date"
+                type="button"
+                :class="{ on: cell.count, pick: cell.date === pickedDay }"
+                :title="`${cell.date} ${cell.count} 次`" :aria-label="`${cell.date}，训练 ${cell.count} 次`" :aria-pressed="cell.date === pickedDay"
+                @click="pickedDay = cell.date"
+              >
+                <i :data-level="cell.level"></i>
+                <em>{{ cell.label }}</em>
+              </button>
+            </div>
+            <p v-if="!heatCells.length" class="dashboard-empty">暂无训练记录。</p>
+            <p class="dock-hint">{{ dayHint }}</p>
+            <form class="review-entry" @submit.prevent="submitJournal">
+              <textarea v-model="journalBody" rows="3" placeholder="记录本次练习的发现…" aria-label="训练日志"></textarea>
+              <button class="journal-submit" type="submit" :disabled="journalSaving">{{ journalSaving ? '保存中…' : '写下日志' }}</button>
+            </form>
+            <p v-if="journalError" class="dashboard-inline-error" role="alert">{{ journalError }}</p>
+            <ul class="review-history">
+              <li v-for="item in weekly.journals || []" :key="item.id">
+                <em>{{ item.entry_date }}</em>
+                <span>{{ item.body }}</span>
+              </li>
             </ul>
-          </div>
-          <div>
-            <h3>下次改这三处</h3>
-            <ul>
-              <li v-for="item in feedbackReport.fixes || []" :key="item">{{ item }}</li>
-            </ul>
-          </div>
-        </div>
+            <p v-if="!(weekly.journals || []).length" class="dashboard-empty">暂无训练日志。</p>
+            <div class="summary-cards">
+              <SummaryCard v-for="item in weekly.summaries || []" :key="item.id" :item="item" />
+            </div>
 
-        <div class="sheet-actions">
-          <button type="button" @click="showCorrect = !showCorrect">校对不准，重新生成</button>
-          <button type="button" class="ghost-link" @click="router.push({ path: '/ai-review', query: { feedbackId: aiFeedback.id } })">查看完整报告 →</button>
-        </div>
-        <div v-if="showCorrect" class="correct-box">
-          <p>勾选你认为评课误判的点，可多选，再生成一版。</p>
-          <div class="correction-options">
-            <div v-for="item in corrections" :key="item.id" class="correction-option">
-              <input
-                :id="`correction-${item.id}`"
-                v-model="pickedNotes"
-                type="checkbox"
-                :value="item.id"
-              />
-              <label :for="`correction-${item.id}`">{{ item.label }}</label>
+          </div>
+
+          <div v-else-if="panel === 'feedback' && aiFeedback" class="feedback-sheet">
+            <p class="dock-hint">{{ aiFeedback.course_title || '最近一次片段教学' }} · {{ feedbackReport.mode_label || '评课报告' }}</p>
+            <div class="feedback-sheet__hero">
+              <b>{{ aiFeedback.overall_score }}</b>
+              <div>
+                <strong>综合分</strong>
+                <p>{{ feedbackReport.next_action || aiFeedback.suggestion }}</p>
+              </div>
+            </div>
+            <p v-if="regenOk" class="dock-hint">已按勾选重写本份报告。</p>
+            <p v-if="regenError" class="dashboard-inline-error" role="alert">{{ regenError }}</p>
+
+            <h3 v-if="feedbackDims.length">分项反馈</h3>
+            <ul class="dim-list dim-list--brief">
+              <li v-for="item in feedbackDims" :key="item.key">
+                <div>
+                  <span>{{ item.label }}</span>
+                  <em>{{ item.brief }}</em>
+                </div>
+                <b>{{ item.score }}</b>
+              </li>
+            </ul>
+
+            <article v-for="section in feedbackSections" :key="section.title" class="sheet-section">
+              <h3>{{ section.title }}</h3>
+              <p>{{ section.body }}</p>
+            </article>
+
+            <div v-if="feedbackReport.strengths?.length || feedbackReport.fixes?.length" class="review-lists">
+              <div>
+                <h3>已稳住</h3>
+                <ul>
+                  <li v-for="item in feedbackReport.strengths || []" :key="item">{{ item }}</li>
+                </ul>
+              </div>
+              <div>
+                <h3>下次改进</h3>
+                <ul>
+                  <li v-for="item in feedbackReport.fixes || []" :key="item">{{ item }}</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="sheet-actions">
+              <button type="button" @click="showCorrect = !showCorrect">校对不准，重新生成</button>
+              <button type="button" class="ghost-link" @click="router.push({ path: '/ai-review', query: { feedbackId: aiFeedback.id } })">查看完整报告 →</button>
+            </div>
+            <div v-if="showCorrect" class="correct-box">
+              <p>勾选你认为评课误判的点，可多选，再生成一版。</p>
+              <div class="correction-options">
+                <div v-for="item in corrections" :key="item.id" class="correction-option">
+                  <input
+                    :id="`correction-${item.id}`"
+                    v-model="pickedNotes"
+                    type="checkbox"
+                    :value="item.id"
+                  />
+                  <label :for="`correction-${item.id}`">{{ item.label }}</label>
+                </div>
+              </div>
+              <button class="primary" type="button" :disabled="regenSaving" @click="doRegenerate">按校正点重写</button>
             </div>
           </div>
-          <button class="primary" type="button" :disabled="regenSaving" @click="doRegenerate">按校正点重写</button>
+          <div v-else-if="panel === 'growth'">
+            <p class="dock-hint">近 30 天 · 选择节点查看训练报告</p>
+            <VChart
+              v-if="growthLineRows.length"
+              class="growth-modal-line"
+              :option="growthLineOption"
+              autoresize
+              @click="onGrowthChartClick"
+            />
+            <p v-else class="dashboard-empty">暂无成长轨迹。</p>
+            <div class="range-switch growth-dates">
+              <button type="button" :class="{ active: !growthDay }" @click="growthDay = ''">全部</button>
+              <button
+                v-for="day in growthDates"
+                :key="day"
+                type="button"
+                :class="{ active: growthDay === day }"
+                @click="growthDay = day"
+              >{{ day }}</button>
+            </div>
+            <ol class="replay-list">
+              <li v-for="item in visibleGrowth" :key="item.id">
+                <button type="button" :class="{ active: item.id === growthFocus }" @click="openGrowthReplay(item)">
+                  <strong>{{ item.date }} {{ item.time }}</strong>
+                  <span>{{ item.course_title }} · {{ item.overall_score }} 分 · {{ item.mode_label || '评课' }}</span>
+                  <em>{{ item.suggestion }}</em>
+                </button>
+              </li>
+            </ol>
+            <p v-if="!visibleGrowth.length" class="dock-hint">近 30 天暂无历史训练报告。</p>
+          </div>
         </div>
       </div>
-    </aside>
-
-    <section v-if="panel === 'growth'" class="dash-modal" role="dialog" aria-labelledby="growth-modal-title" @click.stop>
-      <header>
-        <div>
-          <p class="dock-hint">近 30 天回放</p>
-          <h2 id="growth-modal-title">成长轨迹</h2>
-        </div>
-        <button type="button" class="close-x" aria-label="关闭" @click="panel = null">×</button>
-      </header>
-      <p class="page-lead">选择节点查看对应训练报告。</p>
-      <VChart
-        v-if="growthLineRows.length"
-        class="growth-modal-line"
-        :option="growthLineOption"
-        autoresize
-        @click="onGrowthChartClick"
-      />
-      <p v-else class="dashboard-empty">暂无成长轨迹。</p>
-      <div class="range-switch growth-dates">
-        <button type="button" :class="{ active: !growthDay }" @click="growthDay = ''">全部</button>
-        <button
-          v-for="day in growthDates"
-          :key="day"
-          type="button"
-          :class="{ active: growthDay === day }"
-          @click="growthDay = day"
-        >{{ day }}</button>
-      </div>
-      <ol class="replay-list">
-        <li v-for="item in visibleGrowth" :key="item.id">
-          <button type="button" :class="{ active: item.id === growthFocus }" @click="openGrowthReplay(item)">
-            <strong>{{ item.date }} {{ item.time }}</strong>
-            <span>{{ item.course_title }} · {{ item.overall_score }} 分 · {{ item.mode_label || '评课' }}</span>
-            <em>{{ item.suggestion }}</em>
-          </button>
-        </li>
-      </ol>
-      <p v-if="!visibleGrowth.length" class="dock-hint">近 30 天暂无历史训练报告。</p>
-    </section>
+    </dialog>
   </div>
 </template>
+<style src="../styles/wall-review.css"></style>
 
 <script setup>
 import TagWall from "../components/TagWall.vue"
-import PaperTitle from '../components/PaperTitle.vue'
-import PixelClassPreview from '../components/PixelClassPreview.vue'
-import { useUiVersion } from '../utils/uiVersion.js'
-const { isStudio } = useUiVersion()
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -283,15 +171,11 @@ import {
   journalSubmitErrorMessage,
   regenerateErrorMessage,
 } from '../utils/dashboardState'
-import LearnMoreButton from '../components/LearnMoreButton.vue'
 import SummaryCard from '../components/SummaryCard.vue'
 import { useReducedMotion } from '../utils/useReducedMotion.js'
-import AcademyStudents from '../components/AcademyStudents.vue'
-import { useUiTheme, useChartColors } from '../utils/uiTheme.js'
-const { isAcademy } = useUiTheme()
+import { useChartColors } from '../utils/uiTheme.js'
 const chartColor = useChartColors()
 const reducedMotion = useReducedMotion()
-const HeroAvatar3D = defineAsyncComponent(() => import('../components/fx/HeroAvatar3D.vue'))
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent])
 
@@ -299,6 +183,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const firstGreet = formatGreeting(auth.user?.name || '同学')
 const panel = ref(null)
+const journalDialog = ref(null)
+const reviewBody = ref(null)
 const heatRange = ref('week')
 const pickedDay = ref('')
 const journalBody = ref('')
@@ -361,7 +247,8 @@ const feedbackDims = computed(() => {
 const feedbackSections = computed(() => feedbackReport.value.sections || [])
 
 const sheetTitle = computed(() => ({
-  weekly: '本周训练',
+  weekly: '训练日志',
+  growth: '成长轨迹',
   feedback: 'AI 反馈报告',
 }[panel.value] || ''))
 
@@ -459,17 +346,6 @@ function applyGreeting(data) {
   }
 }
 
-function formatLastTrained(value) {
-  if (!value) return '暂无记录'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const now = new Date()
-  const diffHours = Math.floor((now - date) / (1000 * 60 * 60))
-  if (diffHours < 24) return `今天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
-  if (diffHours < 48) return `昨天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
-  return date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
 function resumeTraining() {
   const courseId = continueTraining.value?.course_id
   router.push(courseId ? { path: '/training', query: { courseId } } : '/training')
@@ -477,6 +353,11 @@ function resumeTraining() {
 
 function openPanel(name) {
   panel.value = name
+  nextTick(() => {
+    if (!journalDialog.value || !panel.value) return
+    journalDialog.value.showModal()
+    reviewBody.value.scrollTop = 0
+  })
   showCorrect.value = false
   regenOk.value = false
   regenError.value = ''

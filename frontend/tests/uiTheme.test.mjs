@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initializeTheme, useUiTheme, useChartColors } from '../src/utils/uiTheme.js'
+import { initializeUiVersion } from '../src/utils/uiVersion.js'
 import { loadSettings, resetSettings, saveSettings } from '../src/utils/settings.js'
 
 function browser(value) {
@@ -95,5 +96,34 @@ test('charts restore exact original colors after a round trip', () => {
     assert.equal(color('#b45cff'), '#2851db')
     useUiTheme().setTheme('classic')
     assert.deepEqual(palette.map(color), palette)
+  } finally { env.close() }
+})
+
+test('retired layout cannot be restored by an older local preference', () => {
+  const env = browser('{"uiTheme":"academy"}')
+  try {
+    env.values.set('link-ui-version', 'original')
+    env.target.localStorage = env.storage
+    initializeUiVersion(env.target)
+    assert.equal(env.values.has('link-ui-version'), false)
+    assert.equal(env.target.document.documentElement.dataset.uiVersion, 'studio')
+    assert.equal(env.target.document.documentElement.dataset.uiTheme, 'academy')
+  } finally { env.close() }
+})
+
+test('font preferences fall back safely, synchronize across tabs and reset without changing the theme', () => {
+  const env = browser('{"uiFont":"not-a-font","uiTheme":"academy"}')
+  try {
+    const root = env.target.document.documentElement.dataset
+    assert.equal(root.uiFont, 'sans')
+    saveSettings({ uiFont:'kai' })
+    assert.equal(root.uiFont, 'kai')
+    assert.equal(root.uiTheme, 'academy')
+    assert.equal(JSON.parse(env.values.get('link_settings')).uiFont, 'kai')
+    env.values.set('link_settings', '{"uiFont":"serif","uiTheme":"academy"}')
+    env.target.dispatchEvent(Object.assign(new Event('storage'), {key:'link_settings'}))
+    assert.equal(root.uiFont, 'serif')
+    resetSettings()
+    assert.equal(root.uiFont, 'sans')
   } finally { env.close() }
 })

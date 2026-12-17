@@ -6,7 +6,6 @@ import { transformSync } from 'esbuild'
 import * as vue from 'vue'
 import { useReducedMotion, useMotionReveal } from '../src/utils/useReducedMotion.js'
 import * as uiTheme from '../src/utils/uiTheme.js'
-import * as uiVersion from '../src/utils/uiVersion.js'
 import * as studioPresentation from '../src/utils/studioPresentation.js'
 
 const source = readFileSync(new URL('../src/views/GrowthArchiveView.vue', import.meta.url), 'utf8')
@@ -27,7 +26,6 @@ function createGrowth(fetchGrowth) {
     '../components/fx/ModelShowcase.vue': {},
     '../utils/useReducedMotion.js': { useReducedMotion, useMotionReveal },
     '../utils/uiTheme.js': uiTheme,
-    '../utils/uiVersion.js': uiVersion,
     '../utils/studioPresentation.js': studioPresentation,
     vue: { ...vue, onMounted() {}, watch() {} },
     'vue-router': { useRouter: () => ({ push: target => navigation.push(target) }) },

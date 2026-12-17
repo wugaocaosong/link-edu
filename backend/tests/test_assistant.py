@@ -160,17 +160,24 @@ def test_real_assistant_socket_voice_turn_cancel_and_no_classroom_write(app,monk
     monkeypatch.setattr(routes.speech,'ASR',ASR)
     monkeypatch.setattr(routes.speech,'speak',lambda text,sid,voice,cancelled,emit:emit('AAAA',16000))
     monkeypatch.setattr(rag.service,'report_reference_sources',lambda *a,**k:[])
-    monkeypatch.setattr(dialogue,'chat_stream',lambda *a:{'text':'进入课前准备','source_ids':['system:start']})
+    preferences = []
+    def answer(system, payload, *args):
+        preferences.append(payload.get('reply_preference'))
+        return {'text':'进入课前准备','source_ids':['system:start']}
+    monkeypatch.setattr(dialogue,'chat_stream',answer)
     token=app.extensions['assistant_registry'].issue(uid,'voice')
     server=make_server('127.0.0.1',0,app,threaded=True);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();sock=None
     try:
         sock=websocket.create_connection(f'ws://127.0.0.1:{server.server_port}/api/assistant/live',timeout=3)
         sock.send(json.dumps({'ticket':token}));ready=json.loads(sock.recv());sid=ready['session_id'];assert ready['type']=='ready'
+        sock.send(json.dumps({'type':'reply_preference','session_id':sid,'value':'先说步骤'}))
+        sock.send(json.dumps({'type':'reply_preference','session_id':'other','value':'无效会话'}))
         start=time.monotonic();sock.send(json.dumps({'type':'audio','session_id':sid,'audio':'AAAA'}));events=[]
         for _ in range(12):
             event=json.loads(sock.recv());events.append(event)
             if event['type']=='audio_end':break
         assert any(e['type']=='answer' for e in events) and any(e['type']=='audio' for e in events)
+        assert preferences == ['先说步骤']
         print('synthetic assistant roundtrip ms:',round((time.monotonic()-start)*1000))
         turn=next(e['turn_id'] for e in events if e['type']=='answer')
         sock.send(json.dumps({'type':'cancel','session_id':sid}));cancel=json.loads(sock.recv());assert cancel['cancelled_turn_id']==turn

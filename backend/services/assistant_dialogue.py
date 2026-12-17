@@ -63,7 +63,11 @@ def chat_with_tool(system, payload, control, uid, name, run, fallback_args):
     control.check()
     result = run(name, args)
     control.check()
-    return answer_tool_result(system, {'question': payload['question']}, control, uid, name, result)
+    # Personalization may shape the explanation, never the choice of tool or its arguments.
+    reply = {'question': payload['question']}
+    if payload.get('reply_preference'):
+        reply['reply_preference'] = payload['reply_preference']
+    return answer_tool_result(system, reply, control, uid, name, result)
 
 
 def answer_tool_result(system, payload, control, uid, name, result):

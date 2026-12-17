@@ -82,7 +82,7 @@ function handleClick(event) {
   if (!policy?.visible || policy.reducedMotion || !context) return
   const action = event.target.closest?.('button,a,[role="button"]')
   if (!action || action.disabled || action.getAttribute('aria-disabled') === 'true' ||
-      action.closest('.classroom-page,dialog[open]')) return
+      action.closest('#primary-sidebar,.classroom-page,dialog[open]')) return
   const rect = action.getBoundingClientRect()
   const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX
   const y = event.detail === 0 ? rect.top + rect.height / 2 : event.clientY

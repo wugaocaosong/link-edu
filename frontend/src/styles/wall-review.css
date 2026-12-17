@@ -1,0 +1,96 @@
+/* Native modal top layer keeps the journal centered even during scene transitions. */
+html[data-ui-theme] .page-dashboard dialog.wall-review {
+  --ink:var(--link-paper);
+  --accent:var(--link-focus);
+  --wash:var(--link-tint);
+  --edge:var(--link-line);
+  --fill:#ffffff0c;
+  --primary-ink:#3b2336;
+  width:min(554px,94vw); max-width:calc(100vw - 20px); max-height:none;
+  margin:auto; inset:0; padding:0; position:fixed; border-radius:22px;
+  border:1px solid var(--edge); overflow:hidden;
+  color:var(--ink); background:linear-gradient(145deg,#583b57ee,#2a2038f5 52%,#301f37f7);
+  box-shadow:0 24px 90px #190d2b52,inset 0 1px 0 #fff2;
+  backdrop-filter:blur(28px) saturate(125%);
+  font-size:15px; line-height:1.55;
+  &[data-panel=feedback], &[data-panel=growth] {width:min(650px,94vw)}
+  &::backdrop {background:rgba(22,12,29,.46);backdrop-filter:blur(6px)}
+  & .wall-review__page {display:flex; flex-direction:column;max-height:min(86dvh,740px)}
+  & header {display:flex;flex:none;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--edge)}
+  & header svg {color:var(--accent)}
+  & h2 {margin:0;font-size:21px;color:inherit;font-weight:700;letter-spacing:.06em}
+  & h3 {margin:16px 0 10px;font-size:16px;color:inherit}
+  & :is(p,ul,ol) {margin:0}
+  & .wall-review__body {overflow:auto;overscroll-behavior:contain;padding:20px 24px 24px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;overflow-wrap:anywhere}
+  & :is(.dock-hint,.dashboard-empty,em,.sheet-section p) {color:var(--link-muted);font-size:14px;font-style:normal}
+  & .dashboard-empty {text-align:center;padding:12px}
+  & :is(button,textarea) {font:inherit;color:var(--ink);box-sizing:border-box;border-radius:12px;border:1px solid var(--edge);background:var(--fill);padding:8px 13px;box-shadow:none}
+  & button {cursor:pointer}
+  & button:hover:not(:disabled),& button.active {background:var(--wash);border-color:var(--accent);color:var(--accent)}
+  & button:disabled {opacity:.6;cursor:progress}
+  & :is(button,textarea):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+  & .review-dismiss {margin-left:auto;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;font:22px/1 sans-serif}
+  & .week-summary {display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}
+  & .week-summary b,.feedback-sheet__hero b {font:600 30px/1.1 Georgia,serif;color:var(--accent);padding-inline:3px}
+  & .range-switch {display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+  & .range-switch button {font-size:14px;padding:5px 14px;border-radius:9px}
+  & .journal-calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  & .journal-calendar button {display:grid;gap:6px;justify-items:center;align-content:center;padding:9px 0;min-width:0}
+  & .journal-calendar i {display:block;border-radius:5px;width:55%;height:5px;background:var(--edge)}
+  & .journal-calendar .on i {background:var(--accent);opacity:.55}
+  & .journal-calendar .on i:is([data-level="2"],[data-level="3"],[data-level="4"]){opacity:1}
+  & .journal-calendar .pick {background:var(--wash);border-color:var(--accent)}
+  & .journal-calendar em {font-size:13px;line-height:1.2}
+  & .review-entry {margin:14px 0;display:grid;gap:10px}
+  & textarea {width:100%;resize:vertical;line-height:1.8;min-height:95px;max-height:30dvh}
+  & textarea::placeholder {color:var(--link-muted);opacity:.85}
+  & :is(.journal-submit,button.primary) {justify-self:end;background:var(--accent);color:var(--primary-ink);border-color:transparent;font-weight:700;padding:8px 20px;border-radius:22px}
+  & ul.review-history {list-style:none;padding:0}
+  & .review-history li {display:grid;gap:3px;padding-block:12px 3px;border-top:1px solid var(--edge);white-space:pre-wrap}
+  & .review-history em {font-variant-numeric:tabular-nums;color:var(--accent)}
+  & .summary-cards {margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  & .feedback-sheet__hero {display:flex;align-items:center;gap:16px;margin:14px 0;padding:16px;background:var(--wash);border-radius:13px}
+  & .feedback-sheet__hero b {font-size:42px}
+  & :is(.feedback-sheet__hero p,.sheet-section p,.review-lists li,.correction-option label,.correct-box p) {color:var(--ink)}
+  & .feedback-sheet button.primary {background:var(--accent)!important;color:var(--primary-ink)!important}
+  & .dim-list {padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  & .dim-list li {display:flex;gap:6px;justify-content:space-between;border-radius:12px;border:1px solid var(--edge);background:var(--fill);padding:10px 12px}
+  & .dim-list li em {display:block}
+  & .dim-list b {color:var(--accent)}
+  & .sheet-actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+  & .sheet-section,.review-lists>div,.correct-box {color:var(--ink);background:var(--fill);border-color:var(--edge)}
+  & .review-lists ul {padding-left:18px}
+  & .growth-modal-line {height:clamp(130px,24vh,215px);margin-top:8px}
+  & .replay-list {display:grid;gap:8px;padding:0;list-style:none}
+  & .replay-list button {display:grid;width:100%;text-align:left;gap:4px}
+  & .replay-list button :is(strong,span,em) {color:inherit}
+}
+html[data-ui-theme=academy] .page-dashboard dialog.wall-review {
+  --primary-ink:#fff;--fill:#ffffffa8;
+  background:linear-gradient(145deg,#f8fcfffa,#edf4fff5 52%,#e5effff7);
+}
+@media (max-width:570px) {
+  html[data-ui-theme] .page-dashboard dialog.wall-review {
+    font-size:14px;
+    & .wall-review__body {padding:14px}
+    & header {padding:12px 14px}
+    & .week-summary {gap:8px 13px}
+    & .week-summary b {font-size:24px}
+    & .journal-calendar {gap:3px}
+    & .journal-calendar em {font-size:12px}
+    & .dim-list {grid-template-columns:1fr}
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-link-motion=full] .page-dashboard :is(.wall-review,.wall-dialog)[open] {
+    animation:wall-open .32s var(--link-settle);
+    &::backdrop {animation:wall-fade .22s ease-out}
+    & button {transition:background-color .18s,border-color .18s,translate .18s}
+    & button:hover {translate:0 -1px}
+    & button:active {translate:0 1px}
+    & :is(.review-history li,.journal-calendar,.replay-list li,.dim-list li,.decal-picker button) {animation:wall-open .27s .06s var(--link-settle) backwards}
+    & :is(.replay-list li,.dim-list li,.decal-picker button):nth-child(even) {animation-delay:.11s}
+  }
+}
+@keyframes wall-open {from {opacity:0;transform:translateY(14px) scale(.965)}}
+@keyframes wall-fade {from {opacity:0}}

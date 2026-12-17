@@ -2,17 +2,25 @@ import { computed, readonly, shallowRef } from 'vue'
 import { loadSettings, saveSettings } from './settings.js'
 
 export const UI_THEMES = Object.freeze([
-  { id: 'classic', name: '经典紫橙', description: '深色界面、紫橙点缀与暖色强调' },
-  { id: 'academy', name: '银蓝学院', description: '钴蓝导航、银蓝底色与清晰的浅色面板' },
+  { id: 'classic', name: '暮光紫藤', description: '柔紫玻璃与琥珀灯光' },
+  { id: 'academy', name: '晴空湖蓝', description: '清透湖蓝与瓷白底色' },
 ])
 export const normalizeTheme = (value) => UI_THEMES.some(theme => theme.id === value) ? value : 'classic'
+export const UI_FONTS = Object.freeze([
+  { id:'sans', name:'黑体' },
+  { id:'serif', name:'宋体' },
+  { id:'kai', name:'楷体' },
+])
+export const normalizeFont = value => UI_FONTS.some(font => font.id === value) ? value : 'sans'
 const theme = shallowRef('classic')
 const isAcademy = computed(() => theme.value === 'academy')
 
 // One application-level subscription; switching never changes a route/component key.
 export function initializeTheme(target = window) {
   const sync = () => {
-    theme.value = normalizeTheme(loadSettings().uiTheme)
+    const settings = loadSettings()
+    theme.value = normalizeTheme(settings.uiTheme)
+    target.document.documentElement.dataset.uiFont = normalizeFont(settings.uiFont)
     target.document.documentElement.dataset.uiTheme = theme.value
   }
   const storage = event => { if (event.key === 'link_settings' || event.key === null) sync() }

@@ -2,6 +2,7 @@ const KEY = 'link_settings'
 
 export const SETTING_DEFAULTS = {
   uiTheme: 'classic',
+  uiFont: 'sans',
   assistantStyle: 'warm',
   assistantDepth: 'brief',
   assistantAnimation: true,

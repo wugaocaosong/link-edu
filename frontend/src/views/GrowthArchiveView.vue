@@ -1,9 +1,8 @@
 <template>
   <div class="sparse-page page-growth">
-<PaperTitle v-if="!isStudio" text="每一步，都算数" legacy-text="成长档案" />
 
     <div class="page-scroll">
-      <div v-if="isStudio" class="studio-growth-title"><h1>成长档案</h1><p>每一步练习，都在积累下一次从容。</p></div>
+      <div class="studio-growth-title"><h1>成长档案</h1><p>每一步练习，都在积累下一次从容。</p></div>
       <details class="growth-alert"><summary>历史规则评分 · 查看来源</summary>
         以下轨迹保留旧演示 / 规则评分。真实 AI 课堂按证据覆盖评价，不与此分数直接比较。
         <router-link to="/ai-review">查看模拟课堂评课 →</router-link>
@@ -26,10 +25,9 @@
       <div class="growth-dash">
         <section ref="chartPanel" class="growth-chart-panel glass" aria-label="得分趋势">
           <div class="growth-chart-panel__head">
-            <ModelShowcase v-if="!isStudio" kind="orbit" label="成长轨道模型" />
             <div>
               <h2>得分趋势</h2>
-              <p>{{ rangeLabel }}<span v-if="isStudio"> · 历史规则评分</span></p>
+              <p>{{ rangeLabel }}<span> · 历史规则评分</span></p>
             </div>
             <div class="range-switch">
               <button type="button" :aria-pressed="range === '7d'" :class="{ active: range === '7d' }" @click="range = '7d'">7 日</button>
@@ -39,7 +37,7 @@
           </div>
           <p v-if="growthLoading" class="dock-hint" role="status">正在整理成长记录…</p>
           <p v-else-if="loadError" class="dock-hint" role="alert">{{ loadError }} <button type="button" @click="load">重新加载</button></p>
-          <div v-else-if="!points.length" class="studio-growth-empty"><div><h3>每一份反馈，都是成长的起点</h3><p>当前范围暂无训练评分。完成训练后，在这里回看变化。</p><router-link class="studio-primary" to="/classroom">去模拟课堂 <span aria-hidden="true">›</span></router-link></div><div v-if="isStudio" class="studio-growth-empty__art" aria-hidden="true"></div></div>
+          <div v-else-if="!points.length" class="studio-growth-empty"><div><h3>每一份反馈，都是成长的起点</h3><p>当前范围暂无训练评分。完成训练后，在这里回看变化。</p><router-link class="studio-primary" to="/classroom">去模拟课堂 <span aria-hidden="true">›</span></router-link></div><div class="studio-growth-empty__art" aria-hidden="true"></div></div>
           <VChart v-else-if="chartSeen" class="growth-line" :option="lineOption" autoresize />
           <div v-else class="growth-line" aria-hidden="true"></div>
         </section>
@@ -61,7 +59,7 @@
             </div>
           </div>
 
-          <div v-if="isStudio" class="studio-month-switch"><h3>{{ calendarMonthLabel }}</h3><div><button type="button" aria-label="上个月" :disabled="monthIndex <= 0" @click="calendarMonth = months[monthIndex - 1]">‹</button><button type="button" aria-label="下个月" :disabled="monthIndex < 0 || monthIndex >= months.length - 1" @click="calendarMonth = months[monthIndex + 1]">›</button></div></div>
+          <div class="studio-month-switch"><h3>{{ calendarMonthLabel }}</h3><div><button type="button" aria-label="上个月" :disabled="monthIndex <= 0" @click="calendarMonth = months[monthIndex - 1]">‹</button><button type="button" aria-label="下个月" :disabled="monthIndex < 0 || monthIndex >= months.length - 1" @click="calendarMonth = months[monthIndex + 1]">›</button></div></div>
           <div class="studio-calendar-layout"><div class="studio-calendar-main">
           <div class="growth-heat-weekdays" aria-hidden="true">
             <span v-for="day in heatWeekdays" :key="day">{{ day }}</span>
@@ -87,14 +85,8 @@
             </button>
           </div>
           </div>
-          <aside v-if="isStudio" class="studio-calendar-note"><div><span class="studio-label">{{ selectedHeatCell ? '当日训练' : '训练手账' }}</span><h3>{{ selectedHeatCell?.label || selectedHeatCell?.date || '把练习，记在这里' }}</h3><template v-if="selectedHeatCell"><p>训练 <strong>{{ selectedHeatCell.count || 0 }}</strong> 次 · 约 {{ selectedHeatCell.minutes || 0 }} 分钟</p><button type="button" class="studio-outline" @click="recordsPanel?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })">查看当天记录</button><button type="button" class="ghost-link" @click="clearHeatFilter">清除筛选</button></template><p v-else>{{ heatmap.length ? '选择日期，回看当天的练习与收获。' : '当前范围还没有训练记录。' }}</p></div><div class="studio-calendar-note__art" aria-hidden="true"></div></aside>
+          <aside class="studio-calendar-note"><div><span class="studio-label">{{ selectedHeatCell ? '当日训练' : '训练手账' }}</span><h3>{{ selectedHeatCell?.label || selectedHeatCell?.date || '把练习，记在这里' }}</h3><template v-if="selectedHeatCell"><p>训练 <strong>{{ selectedHeatCell.count || 0 }}</strong> 次 · 约 {{ selectedHeatCell.minutes || 0 }} 分钟</p><button type="button" class="studio-outline" @click="recordsPanel?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })">查看当天记录</button><button type="button" class="ghost-link" @click="clearHeatFilter">清除筛选</button></template><p v-else>{{ heatmap.length ? '选择日期，回看当天的练习与收获。' : '当前范围还没有训练记录。' }}</p></div><div class="studio-calendar-note__art" aria-hidden="true"></div></aside>
           </div>
-          <p v-if="selectedHeatCell && !isStudio" class="growth-heat-detail">
-            <strong>{{ selectedHeatCell.label || selectedHeatCell.date }}</strong>
-            训练 {{ selectedHeatCell.count || 0 }} 次
-            · 约 {{ selectedHeatCell.minutes || 0 }} 分钟
-            <button type="button" class="ghost-link" @click="clearHeatFilter">清除筛选</button>
-          </p>
         </section>
 
         <div class="growth-split">
@@ -202,13 +194,10 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
-import ModelShowcase from '../components/fx/ModelShowcase.vue'
 import { useReducedMotion, useMotionReveal } from '../utils/useReducedMotion.js'
 import { fetchGrowth } from '../services/dashboard'
 import { api } from '../services/api'
-import { useUiVersion } from '../utils/uiVersion.js'
 import { calendarMonths, monthCalendar } from '../utils/studioPresentation.js'
-const { isStudio } = useUiVersion()
 const recordsPanel = ref(null)
 const growthLoading = ref(true)
 let loadRequest = 0
@@ -244,37 +233,17 @@ const rangeLabel = computed(() => ({
 
 const featuredSummary = computed(() => summaries.value[0] || null)
 
-const paddedHeatmap = computed(() => {
-  const cells = heatmap.value || []
-  if (!cells.length) return []
-  const first = parseIsoDate(cells[0].date)
-  const startPad = first ? (first.getDay() + 6) % 7 : 0
-  const padded = []
-  for (let index = 0; index < startPad; index += 1) {
-    padded.push({ key: `pad-${index}`, placeholder: true, count: 0, level: 0 })
-  }
-  cells.forEach((cell) => {
-    const day = parseIsoDate(cell.date)
-    padded.push({
-      ...cell,
-      key: cell.date,
-      placeholder: false,
-      dayLabel: day ? String(day.getDate()) : (cell.label || '').replace(/^0/, ''),
-    })
-  })
-  return padded
-})
 const months = computed(() => calendarMonths(heatmap.value))
 const monthIndex = computed(() => months.value.indexOf(calendarMonth.value))
 const calendarMonthLabel = computed(() => calendarMonth.value ? `${calendarMonth.value.slice(0, 4)} 年 ${Number(calendarMonth.value.slice(5))} 月` : '训练日历')
-const displayHeatmap = computed(() => isStudio.value ? monthCalendar(heatmap.value, calendarMonth.value) : paddedHeatmap.value)
+const displayHeatmap = computed(() => monthCalendar(heatmap.value, calendarMonth.value))
 
 const selectedHeatCell = computed(() => (
   heatmap.value.find((cell) => cell.date === selectedHeatDate.value) || null
 ))
 
 const heatSummaryText = computed(() => {
-  const cells = isStudio.value && calendarMonth.value ? heatmap.value.filter(cell => cell.date?.startsWith(calendarMonth.value)) : heatmap.value
+  const cells = calendarMonth.value ? heatmap.value.filter(cell => cell.date?.startsWith(calendarMonth.value)) : heatmap.value
   const total = cells.reduce((sum, cell) => sum + (cell.count || 0), 0)
   const activeDays = cells.filter((cell) => cell.count > 0).length
   if (selectedHeatCell.value) {

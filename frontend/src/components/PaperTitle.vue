@@ -1,12 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { useUiVersion } from '../utils/uiVersion.js'
-const { isStudio } = useUiVersion()
 const props = defineProps({ text: { type: String, required: true }, as: { type: String, default: 'h1' }, legacyText:String, legacyVisible:Boolean })
 const glyphs = computed(() => Array.from(props.text))
 </script>
 <template>
-  <component v-if="!isStudio || !legacyVisible" :is="as" :class="{ 'sr-only': isStudio && !legacyVisible }">{{ legacyText || text }}</component>
+  <component v-if="!legacyVisible" :is="as" class="sr-only">{{ legacyText || text }}</component>
   <component v-else :is="as" class="paper-title" :aria-label="text" tabindex="0">
     <span class="paper-title__text" aria-hidden="true"><span v-for="(glyph, i) in glyphs" :key="i" class="paper-title__letter" :class="{ 'paper-title__accent': i > 0 && i % 5 === 0 }" :style="{ '--tilt': `${[-2, 1, -1, 2, 0][i % 5]}deg`, '--delay': `${Math.min(i * 23, 260)}ms` }">{{ glyph === ' ' ? '\u00a0' : glyph }}</span></span>
   </component>

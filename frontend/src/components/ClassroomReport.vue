@@ -260,7 +260,7 @@ function regenerate(){
     <div v-if="view.hasReport" class="report-workspace">
       <div class="report-main-column">
       <section class="review-panel report-video-panel" aria-labelledby="report-video-heading">
-        <ClassroomReplay :room="room" :event="activeReplayEvent" :recording-session-id="room.report?.video_analysis?.recording_session_id" :recording-src="Number(room.session_id)===7?'/assets/classroom-recordings/session-7/V01.webm':undefined" :recording-title="room.report?.video_analysis?.source||'本节课堂录像'" />
+        <ClassroomReplay :room="room" :event="activeReplayEvent" :recording-session-id="room.report?.video_analysis?.recording_session_id" :recording-title="room.report?.video_analysis?.source||'本节课堂录像'" />
       </section>
       <section v-if="view.hasReport" class="review-panel report-evidence-visuals" aria-labelledby="evidence-visuals-heading">
         <div class="report-section-title"><div><p class="review-eyebrow">EVIDENCE IN PICTURES</p><h2 id="evidence-visuals-heading">课堂记录可视化</h2></div><span>按本节已保存记录统计</span></div>

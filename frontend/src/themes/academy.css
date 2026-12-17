@@ -101,7 +101,7 @@ html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.glass,.weekl
   box-shadow:var(--ui-shadow); backdrop-filter:none;
 }
 html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.page-head,.review-legacy-toolbar) { background:transparent; color:var(--ui-ink); }
-html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(h1,h2,h3,h4) { color:var(--ui-ink); text-shadow:none; }
+html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :where(h1,h2,h3,h4):not(:where(.membership-page *, .wall-dialog *, .math-lobby *, .profile-page *, .badge-wall-page *, .desk-dialog *, .classroom-page *, .wall-review *, .archive-cover *, dialog *)) { color:var(--ui-ink); text-shadow:none; }
 html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.dock-hint,.page-lead,.dashboard-empty,.course span,.course-slab p,.slab-meta,.mooc-card p,.mooc-card span,.course-tile span,.resource-count,.resource-meta,.resource-card-copy p,.profile-copy,.settings-block p,.contact-card p,.account-dl dt,.badge-grid span,.recent-item p,.growth-alert,.growth-practice-list span,.growth-practice-list p,.growth-chart-panel__head p,.archive-scope,.journal-list em,.replay-list span,.replay-list em,.sheet-section p,.review-lists li,.dim-list em) { color:var(--ui-muted); }
 html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.course b,.course-slab small,.feedback b,.entries article>i,.feedback-empty-mark,.feedback-empty a,.profile-page a,.ghost-link,.growth-alert summary,.growth-practice-list a,.archive-scope a,.shiny-kicker,.text-action) { color:var(--ui-blue); }
 html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.profile-grid label,.account-dl dd,.profile-block-title,.identity-card__face p) { color:var(--ui-ink); }
@@ -118,7 +118,7 @@ html[data-ui-theme="academy"] .app-shell:not(.protected-shell) .primary:hover { 
 html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.welcome button:not(.learn-more),.slab-actions>button,.profile-page button:not(.primary):not(.recent-item):not(.ghost-link),.range-switch button,.mode-picks button,.sheet-actions button,.close-x,.text-action,.resource-toolbar button,.resource-tabs button,.collection-switch button,.filter-rail button,.course-strip button,.replay-list button) {
   background:var(--ui-raised); color:var(--ui-ink); border-color:var(--ui-line); box-shadow:none; border-radius:9px;
 }
-html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.range-switch button,.mode-picks button,.profile-page button,.resource-tabs button,.collection-switch button,.filter-rail button,.replay-list button).active {
+html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.range-switch button,.mode-picks button:not(.settings-block *),.profile-page button:not(.settings-block *),.resource-tabs button,.collection-switch button,.filter-rail button,.replay-list button).active {
   color:var(--ui-blue)!important; background:var(--ui-tint)!important; border-color:#a8beef!important;
 }
 html[data-ui-theme="academy"] .app-shell:not(.protected-shell) :is(.progress,.xp-bar) { background:#e0eafb; }

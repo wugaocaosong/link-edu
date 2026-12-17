@@ -80,7 +80,7 @@ function prepare(){
         <section class="math-scene" :aria-label="pre?'职前试讲评委席':'职后演练虚拟学生席'">
           <div class="class-paint">
             <div class="chalk">
-              <img src="/assets/brand-icon.png" alt=""/>
+              <img src="/assets/link-seal.svg" alt=""/>
               <h2 :key="track">{{pre?'职前试讲':'整课演练'}}</h2>
               <div class="board-clock">
                 <svg v-for="side in ['left','right']" :key="side" :class="['chalk-branch', side]" aria-hidden="true" viewBox="0 0 84 50" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">

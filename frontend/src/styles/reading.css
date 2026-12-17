@@ -1,0 +1,69 @@
+/* Use system CJK faces without downloading fonts or overriding the logo and time displays. */
+:root {
+  --face-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --face-serif: "Songti SC", STSong, SimSun, "Noto Serif CJK SC", serif;
+  --face-kai: "Kaiti SC", STKaiti, KaiTi, "BiauKai", "FangSong", cursive;
+  --reader:var(--face-sans);
+}
+:root[data-ui-font=serif] { --reader:var(--face-serif) }
+:root[data-ui-font=kai] { --reader:var(--face-kai) }
+html[data-ui-font] body { font-family:var(--reader) }
+html[data-ui-font]:not([data-ui-font=sans]) #app :where(.app-shell,.landing,.auth-card,.app-shell :is(h1,h2,h3,p,label,li,span,a,button,input,select,textarea),button,input,textarea,select):not(.brand *,[data-font-sample],.class-begin *) {font-family:var(--reader)}
+html[data-ui-font] body :is(dialog,.n-modal,.help-chat) :is(button,p,textarea,input,select,label) {font-family:var(--reader)}
+#app [data-font-sample=sans] {font-family:var(--face-sans)}
+#app [data-font-sample=serif] {font-family:var(--face-serif)}
+#app [data-font-sample=kai] {font-family:var(--face-kai)}
+
+/* Account papers keep their own ink, even with the blue app chrome. */
+html[data-ui-version=studio][data-ui-theme] .app-shell.studio-ui.account-shell .workspace {
+  & .profile-page--settings {padding:clamp(54px,8vh,78px) max(15px,12%) 16px}
+  & .profile-page--settings > .page-scroll {padding:4px 6px 10px;scrollbar-width:thin}
+  & .workshop-title {font-size:clamp(24px,3.75vh,40px);margin:0 auto 12px;width:min(100%,1040px);color:#fff7df;text-shadow:0 1px 4px #211a11,0 1px 12px #392212bf}
+  & .settings-stack {gap:clamp(8px,1.4vh,16px)}
+  & .settings-stack .settings-block {padding:clamp(12px,1.9vh,22px) clamp(14px,1.45vw,24px)}
+  & .settings-block h3 {margin:0 0 10px;color:#432f20;font-size:clamp(16px,2.25vh,20px)}
+  & .settings-stack .theme-swatch {height:clamp(48px,7vh,82px)}
+  & .theme-swatch .theme-miniature {inset:7px 4% 7px 23%;gap:4px;grid-template-rows:1fr 32%}
+  & .theme-swatch--academy > i {background:linear-gradient(#3b6896,#1b3560)}
+  & .theme-swatch--classic > i {background:linear-gradient(#583d62,#302238)}
+  & .theme-swatch .theme-miniature__hero {background-position:50% 59%}
+  & .theme-option {padding:10px 14px;gap:8px}
+  & .theme-option-copy small {color:#685039;margin-top:2px}
+  & .settings-guide::before {display:none}
+  & .settings-guide a {display:block;color:#674019;margin-top:10px;text-decoration:underline;text-underline-offset:3px}
+  & .settings-block :is(button,a,label,input) {font-size:14px}
+  & .settings-block button {padding:6px 12px;min-height:34px}
+  & .settings-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#392d24;margin:7px 0 0;padding:0;font-size:14px}
+  & .settings-row > span {color:#463629}
+  & .settings-stack .mode-picks {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
+  & .settings-stack .mode-picks button.active {background:#694327;border-color:#694327;color:#fff9e8}
+  & .settings-stack .mode-picks button {font-size:14px;min-width:53px;padding:6px 9px}
+  & .settings-block button:focus-visible {outline:2px solid #73451a;outline-offset:2px}
+  & .settings-block .account-dl {margin:0 0 9px;gap:4px}
+  & .settings-block .account-dl :is(dt,dd) {color:#543c2e;font-size:14px}
+  & :is(.pinned-board h1,.cabinet-title h1) {color:#fff2ce;text-shadow:0 2px 7px #29170d}
+  & .membership-desk #membership-title {color:#fff1cb}
+  & .membership-book__heading #membership-book-title {color:#ffdf9e;text-shadow:0 2px 4px #3c1405}
+  & .membership-desk .membership-tier h2, & .membership-records h2 {color:#4d301d}
+  @media(max-width:1150px) { & .profile-page--settings {padding-inline:5%} }
+  @media(max-width:700px) {
+    & .profile-page--settings {padding-inline:10px;padding-top:62px}
+    & .settings-stack {grid-template-columns:1fr}
+    & .theme-option {padding:8px}
+    & .settings-block .theme-option-copy small {display:none}
+    & .settings-stack .mode-picks button {min-height:39px}
+  }
+}
+html[data-ui-theme] .page-dashboard dialog.wall-dialog {
+  color:var(--link-paper);background:var(--link-glass);border:1px solid var(--link-line);backdrop-filter:blur(26px);border-radius:20px;
+  &::backdrop {background:#1c142c6b;backdrop-filter:blur(6px)}
+  & :is(h2,h3,small,label) {color:inherit}
+  & header {border-color:var(--link-line)}
+  & button {color:var(--link-paper);background:var(--link-tint);border-color:var(--link-line)}
+  & button:is(:hover,:focus-visible):not(:disabled) {border-color:var(--link-focus)}
+  & button:disabled {opacity:.75;cursor:not-allowed}
+  & button:disabled img {filter:grayscale(.75);opacity:.6}
+  & :is(.wall-primary,button[aria-pressed=true]) {background:var(--link-focus);color:#362136}
+  & input {accent-color:var(--link-focus)}
+}
+html[data-ui-theme=academy] .page-dashboard dialog.wall-dialog :is(.wall-primary,button[aria-pressed=true]) {color:#fff}

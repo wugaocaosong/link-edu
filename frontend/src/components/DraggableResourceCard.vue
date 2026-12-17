@@ -150,8 +150,8 @@ function openCard() {
         </span>
         <span class="bk-page bk-page--right" aria-hidden="true">
           <span class="bk-print">
-            <em>{{ item.coverLabel }}</em>
-            <strong>{{ item.title }}</strong>
+            <em>{{ item.stage }}</em>
+            <strong>{{ item.description }}</strong>
           </span>
           <span class="bk-figure"></span>
           <span class="bk-lines"><i></i><i></i><i></i></span>
@@ -869,7 +869,7 @@ function openCard() {
 
 .shelf-prop-image, .bk-print { display: none; }
 
-@media (min-width: 901px) {
+@media screen {
   .draggable-resource-card,
   .draggable-resource-card.surface-folio,
   .draggable-resource-card.surface-folder {
@@ -980,8 +980,16 @@ function openCard() {
     box-shadow: inset 0 0 0 1px #ae8d6960, 0 2px 4px #4a302626;
   }
 
-  .surface-binder .bk-page--right { left: 53%; }
-  .surface-binder .bk-print { display: grid; gap: 4px; }
+  .surface-binder .bk-page--right { top: 27%; left: 53%; }
+  .surface-binder .bk-print { display: grid; gap: 5px; }
+  .surface-binder .bk-print strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    overflow: hidden;
+    text-align: left;
+    font-weight: 500;
+  }
   .surface-binder .bk-page em { letter-spacing: normal; font-size: clamp(8px, .8cqw, 14px); }
   .surface-binder .bk-page strong { font-size: clamp(10px, .98cqw, 17px); }
   .surface-binder .obj-tag--pdf { top: 12%; right: 6%; transform: rotate(5deg); }
@@ -1023,6 +1031,15 @@ function openCard() {
   .surface-envelope .obj-tag--gold { left: 12%; bottom: 10%; }
 }
 
+@media (min-width: 901px) {
+  .draggable-resource-card { width: min(20%, 41cqh); }
+  .draggable-resource-card.surface-binder { width: min(31%, 64cqh); }
+  .draggable-resource-card.surface-folio { width: min(43%, 90cqh); }
+  .draggable-resource-card.surface-folder { width: min(22%, 49cqh); }
+  .surface-folio .mindmap { height: min(10cqw, 20cqh); }
+  .surface-binder .bk-page strong { font-size: clamp(10px,min(.98cqw,2.2cqh),17px); }
+  .obj-paper strong { font-size: clamp(10px,min(1.02cqw,2.2cqh),18px); }
+}
 @media (max-width: 900px) {
   .draggable-resource-card,
   .draggable-resource-card.surface-binder,
@@ -1030,13 +1047,30 @@ function openCard() {
   .draggable-resource-card.surface-folder {
     position: relative;
     inset: auto !important;
-    width: 100%;
+    width: min(100%,245px);
     min-height: 0;
-    height: 320px;
+    height: auto;
+    justify-self: center;
+    align-self: center;
     transform: none !important;
     scale: 1 !important;
     touch-action: manipulation;
   }
+  .draggable-resource-card.surface-binder, .draggable-resource-card.surface-folio { width: min(95%,390px); }
+  .draggable-resource-card .obj-paper strong, .surface-binder .bk-page strong { font-size: 13px; }
+  .draggable-resource-card .obj-paper em, .draggable-resource-card .obj-paper small { font-size: 10px; }
+  .surface-folio .folio-page b, .surface-folio .folio-line { font-size: 10px; }
+  .surface-folio .resource-card-depth { transform: none; }
+  .surface-folio .folio-page { overflow: hidden; max-height: 68%; gap: 2px; }
+  .surface-folio .folio-page b { padding-bottom: 3px; margin: 0; }
+  .surface-folio .folio-line { line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .surface-folio .folio-line:nth-of-type(n+3) { display: none; }
+  .surface-folio .mindmap { height: 67px; }
+  .surface-folio .mindmap :is(.mindmap__root,.mindmap__node) { width: 42%; height: 19px; padding: 2px; font-size: 9px; }
+  .surface-folio .mindmap .mindmap__line { left: 41%; width: 19%; top: 55%; }
+  .surface-folio .mindmap .l1 { transform: rotate(-45deg); }
+  .surface-folio .mindmap .l3 { transform: rotate(45deg); }
+  .surface-folio .obj-tag--course { font-size: 10px; padding: 2px 5px; bottom: 9%; }
 }
 
 .shelf-card-trigger {
