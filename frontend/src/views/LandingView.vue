@@ -15,12 +15,12 @@
         <video
           ref="heroHair"
           class="hero-bg-video hero-bg-hair"
-          src="/assets/hero-hair.mp4"
+          data-src="/assets/hero-hair.mp4"
           poster="/assets/hero-clean.png"
           muted
           loop
           playsinline
-          preload="auto"
+          preload="none"
         ></video>
       </div>
       <LiquidEther
@@ -116,13 +116,12 @@
         <video
           ref="loginVideo"
           class="login-bg-video"
-          src="/assets/login-bg.mp4"
+          data-src="/assets/login-bg-lite.mp4"
           poster="/assets/login-bg.png"
-          autoplay
           muted
           loop
           playsinline
-          preload="auto"
+          preload="none"
         ></video>
       </div>
       <div ref="loginHaze" class="login-haze" aria-hidden="true"></div>
@@ -230,10 +229,10 @@
       </div>
     </section>
   </main>
-  <dialog class="link-film" ref="film" aria-label="临客 LINK 产品演示" @click.self="film.close()" @close="filmOpen=false">
+  <dialog class="link-film" ref="film" aria-label="临客 LINK 产品演示" @click.self="film.close()" @close="closeFilm">
     <div v-if="filmOpen">
       <button class="film-close" type="button" autofocus aria-label="关闭演示" @click="film.close()">×</button>
-      <video controls autoplay playsinline aria-label="从一次提问到课后复练" :src="filmSource">
+      <video ref="player" controls autoplay playsinline aria-label="从一次提问到课后复练" :src="filmSource">
         <track kind="captions" srclang="zh" label="简体中文" src="/assets/link-story-20261217.vtt" />
       </video>
     </div>
@@ -276,10 +275,30 @@ const loginNav = ref(null)
 const filmSource = '/assets/link-story-20261217.mp4'
 const film = ref(null)
 const filmOpen = ref(false)
+const player = ref(null)
+let heroSequence = 0
 async function playFilm() {
+  if (filmOpen.value) return
   filmOpen.value = true
+  heroSequence++
+  clearGreetWatch()
+  // 暂停播放不会终止后台的分段下载。观影时只保留静态封面。
+  for (const media of [heroGreet.value, heroHair.value, loginVideo.value]) {
+    if (!media?.hasAttribute('src')) continue
+    media.pause()
+    media.removeAttribute('src')
+    media.load()
+  }
   await nextTick()
   film.value?.showModal()
+  player.value?.play().catch(() => {}) // 自动播放受限时仍有原生播放键
+}
+function closeFilm() {
+  filmOpen.value = false
+  const greet = heroGreet.value
+  if (!greet) return
+  greet.src = '/assets/hero-greet.mp4'
+  void startHeroSequence()
 }
 const heroGreet = ref(null)
 const heroHair = ref(null)
@@ -341,17 +360,19 @@ function whenVideoReady(video) {
       video.removeEventListener('loadeddata', onReady)
       video.removeEventListener('canplay', onReady)
       video.removeEventListener('error', onError)
+      video.removeEventListener('emptied', onError)
     }
     video.addEventListener('loadeddata', onReady, { once: true })
     video.addEventListener('canplay', onReady, { once: true })
     video.addEventListener('error', onError, { once: true })
+    video.addEventListener('emptied', onError, { once: true })
     // Do not call video.load() here — it aborts an in-flight autoplay.
   })
 }
 
 async function playWithRetry(video, { attempts = 10, gap = 160 } = {}) {
   if (!video) return false
-  for (let i = 0; i < attempts; i += 1) {
+  for (let i = 0; i < attempts && !filmOpen.value; i += 1) {
     try {
       video.muted = true
       await video.play()
@@ -375,7 +396,8 @@ function startHeroHairLoop() {
   const greet = heroGreet.value
   const hair = heroHair.value
   clearGreetWatch()
-  if (!hair) return
+  if (!hair || filmOpen.value) return
+  if (!hair.hasAttribute('src')) hair.src = hair.dataset.src
   prepHeroVideo(hair, HERO_HAIR_RATE)
   if (greet) {
     greet.pause()
@@ -390,7 +412,8 @@ function startHeroHairLoop() {
 async function startHeroSequence() {
   const greet = heroGreet.value
   const hair = heroHair.value
-  if (!greet || !hair) return
+  if (!greet || !hair || filmOpen.value) return
+  const sequence = ++heroSequence
 
   clearGreetWatch()
   prepHeroVideo(greet, HERO_GREET_RATE)
@@ -404,9 +427,10 @@ async function startHeroSequence() {
   try {
     await whenVideoReady(greet)
   } catch {
-    startHeroHairLoop()
+    if (sequence === heroSequence) startHeroHairLoop()
     return
   }
+  if (sequence !== heroSequence) return
 
   // Only rewind if greet is idle / finished — never interrupt an in-flight autoplay.
   if (greet.paused || greet.ended || greet.currentTime > 0.35) {
@@ -520,7 +544,8 @@ function switchMode(event) {
 
 function playLoginVideo() {
   const video = loginVideo.value
-  if (!video) return
+  if (!video || filmOpen.value) return
+  if (!video.hasAttribute('src')) video.src = video.dataset.src
   video.muted = true
   video.defaultMuted = true
   video.playbackRate = 0.85
@@ -544,10 +569,9 @@ onMounted(async () => {
       video.defaultMuted = true
       video.playsInline = true
       video.playbackRate = 0.85
-      playLoginVideo()
       loginObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) playLoginVideo()
+          if (entry.isIntersecting && entry.intersectionRatio > 0) playLoginVideo()
           else if (!landing.value?.classList.contains('is-programmatic-scroll')) loginVideo.value?.pause()
         })
       }, { threshold: [0, 0.01, 0.12] })
@@ -570,7 +594,7 @@ onMounted(async () => {
     const keepHairAlive = () => {
       const hair = heroHair.value
       const greet = heroGreet.value
-      if (document.visibilityState !== 'visible') return
+      if (filmOpen.value || document.visibilityState !== 'visible') return
       if (greet?.classList.contains('is-active') && greet.paused && !greet.ended) {
         prepHeroVideo(greet, HERO_GREET_RATE)
         void playWithRetry(greet, { attempts: 3 })
